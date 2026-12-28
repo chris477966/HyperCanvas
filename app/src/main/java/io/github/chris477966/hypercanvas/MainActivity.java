@@ -96,11 +96,22 @@ public class MainActivity extends Activity {
         pick.setOnClickListener(v->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
                 .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),1));
         root.addView(pick);
-        apply=new Button(this);apply.setText("系统动态预览与设置");apply.setEnabled(false);
+        apply=new Button(this);
+        apply.setText("打开系统动态壁纸列表");
+        apply.setEnabled(false);
         apply.setOnClickListener(v->{
-            try{startActivity(new Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
-                .putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,new ComponentName(this,Live.class)));}
-            catch(ActivityNotFoundException e){info.setText("请在系统动态壁纸选择器中打开 HyperCanvas");}
+            // HyperOS 4 can accept CHANGE_LIVE_WALLPAPER and immediately finish.
+            try{
+                startActivity(new Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER));
+            }catch(ActivityNotFoundException | SecurityException unavailable){
+                try{
+                    startActivity(new Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
+                        .putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
+                            new ComponentName(this,Live.class)));
+                }catch(ActivityNotFoundException | SecurityException missing){
+                    info.setText("系统未提供动态壁纸入口，请在主题设置中选择 HyperCanvas");
+                }
+            }
         });
         root.addView(apply);
         setContentView(root);
@@ -126,7 +137,7 @@ public class MainActivity extends Activity {
                 }
                 try(Scene s=new Scene(uri==null?current:tmp)){
                     Bitmap image=Live.decode(s,0);
-                    String msg=String.format("%d 帧   ·   %.2f 秒   ·   %d 条序列\n仅循环最长序列，忽略其他图层、转场和脚本。",s.frames.size(),s.seconds,s.tracks);
+                    String msg=String.format("%d 帧   ·   %.2f 秒   ·   %d 条序列\n仅循环最长序列，忽略其他图层、转场和脚本。\n在系统列表中点 HyperCanvas 预览。",s.frames.size(),s.seconds,s.tracks);
                     if(uri!=null && !tmp.renameTo(current)) throw new IOException("无法保存");
                     runOnUiThread(()->{cover.setImageBitmap(image);info.setText(msg);apply.setEnabled(true);loaded=true;startPreview();});
                 }
