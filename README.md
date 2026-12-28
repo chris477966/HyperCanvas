@@ -32,3 +32,7 @@ ANDROID_SERIAL=emulator-5584 sh tests/android.sh demo.tendies orbit.tendies
 tests/android.sh 使用独立的 .testbed 包和 instrumentation，遍历其私有 files 目录下所有样本。复测前清理模拟器测试应用以免混入上轮文件。普通包不包含测试入口。RenderBench 解码所选资源并将 5 个时间点的画面分别与首帧比较，changed 是像素有变化的次数。测试不对画面内容打分。
 
 格式参考 [Nugget](https://github.com/leminlimez/Nugget) 和 [社区样本库](https://github.com/SerStars/Nugget-Wallpapers)。
+
+## 0.2.0 验证记录
+
+[Android 14 模拟器采样结果](tests/samples-0.2.0.csv) 覆盖 24 个社区包。14 个能渲染，所选图片均成功解码，其中 11 个在 173、537、1245、2517、4321 毫秒的采样中至少出现一次与首帧不同的画面。3 个未观察到变化，10 个未识别到支持的动画。文件名在传输时去掉空格。此结果未与 iOS 画面逐帧对比。HyperOS 4 真机在独立测试包中验证了原创行星场景的应用内动画，未替换现有锁屏和桌面素材。
