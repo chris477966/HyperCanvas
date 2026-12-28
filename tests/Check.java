@@ -20,10 +20,12 @@ public class Check {
                 }
                 int count=0;
                 for(String asset:s.assets){
-                    byte[] data=s.bytes(asset);
-                    if(ImageIO.read(new ByteArrayInputStream(data))!=null)count++;
-                    else System.out.println("unreadable "+file.getName()+" "+asset.substring(asset.lastIndexOf('/')+1));
+                    try(InputStream data=s.openImage(asset)){
+                        if(ImageIO.read(data)!=null)count++;
+                        else System.out.println("unreadable "+file.getName()+" "+asset.substring(asset.lastIndexOf('/')+1));
+                    }
                 }
+                if(file.getName().equals("large.tendies"))check(count==2);
                 System.out.printf("%s layers=%d tracks=%d decoded=%d/%d%n",file.getName(),s.layers,s.tracks,count,s.assets.size());
             }catch(IOException ex){
                 if(!path.contains("/packs/"))throw ex;

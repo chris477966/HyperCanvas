@@ -164,7 +164,34 @@ final class Scene implements Closeable {
         n.children.clear();
         return l;
     }
-    byte[] bytes(String path)throws IOException{return read(zip.getEntry(path),8388608);}
+    // BitmapFactory reads the header and pixels in separate passes. Reopen the
+    // entry instead of buffering the complete encoded image on the Java heap.
+    InputStream openImage(String path)throws IOException{
+        ZipEntry e=zip.getEntry(path);
+        if(e==null||e.getSize()<1)throw new IOException("图片缺失或为空");
+        if(e.getSize()>64L*1024*1024)throw new IOException("单张图片超过 64 MiB，壁纸包总大小限制为 128 MiB");
+        return new FilterInputStream(zip.getInputStream(e)){
+            long left=e.getSize();
+            public int read()throws IOException{
+                if(left==0)return -1;
+                int v=super.read();
+                if(v>=0)left--;
+                return v;
+            }
+            public int read(byte[] b,int off,int len)throws IOException{
+                if(len==0)return 0;
+                if(left==0)return -1;
+                int n=super.read(b,off,(int)Math.min(left,len));
+                if(n>0)left-=n;
+                return n;
+            }
+            public long skip(long count)throws IOException{
+                long n=super.skip(Math.max(0,Math.min(count,left)));
+                left-=n;
+                return n;
+            }
+        };
+    }
     byte[] read(ZipEntry entry,int limit)throws IOException{
         long size=entry.getSize();
         if(size<1||size>limit)throw new IOException("资源大小超限");

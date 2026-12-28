@@ -33,3 +33,11 @@ with zipfile.ZipFile('orbit.tendies','w') as z:
     <animation type="CABasicAnimation" keyPath="transform.rotation.z" duration="5" repeatCount="inf" fromValue="0" toValue="6.283185"/>
     <animation type="CABasicAnimation" keyPath="transform.scale" duration="1" repeatCount="inf" autoreverses="1" fromValue=".75" toValue="1.1"/>
     </animations></CALayer></sublayers></CALayer></caml>''')
+
+# Regression: a valid PNG above the former 8 MiB per-image limit.
+with zipfile.ZipFile('demo.tendies') as source, zipfile.ZipFile('large.tendies','w',zipfile.ZIP_DEFLATED) as z:
+    raw=(b'\0'+bytes((10,100,140))*2048)*1536
+    large=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',2048,1536,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(raw,0))+chunk(b'IEND',b'')
+    assert len(large)>8*1024*1024
+    for name in source.namelist():
+        z.writestr(name,large if name.endswith('a.png') else source.read(name))

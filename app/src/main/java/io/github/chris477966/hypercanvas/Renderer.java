@@ -17,16 +17,19 @@ final class Renderer implements Closeable {
     Bitmap texture(String path)throws IOException{
         Bitmap b=cache.get(path);
         if(b!=null)return b;
-        byte[] data=scene.bytes(path);
         BitmapFactory.Options o=new BitmapFactory.Options();
         o.inJustDecodeBounds=true;
-        BitmapFactory.decodeByteArray(data,0,data.length,o);
+        try(InputStream in=scene.openImage(path)){
+            BitmapFactory.decodeStream(in,null,o);
+        }
         if(o.outWidth<=0||o.outHeight<=0||Math.max(o.outWidth,o.outHeight)>8192)
-            throw new IOException("不支持的图片尺寸或格式");
+            throw new IOException("无法识别图片，或图片长边超过 8192 像素");
         o.inJustDecodeBounds=false;
         o.inSampleSize=1;
         while((long)o.outWidth*o.outHeight/o.inSampleSize/o.inSampleSize>3000000)o.inSampleSize*=2;
-        b=BitmapFactory.decodeByteArray(data,0,data.length,o);
+        try(InputStream in=scene.openImage(path)){
+            b=BitmapFactory.decodeStream(in,null,o);
+        }
         if(b==null)throw new IOException("图片解码失败");
         cache.put(path,b);
         return b;
