@@ -16,7 +16,7 @@ final class Scene implements Closeable {
     int tracks,layers,unsupported,groups;
     boolean scripts;
     int nodes;
-    boolean hasUnlock;
+    boolean hasUnlock,hasSleep;
     int gradients;
     // The app demonstrates the original poses. The service normally follows Keyguard.
     static float previewPhase(long ms){
@@ -27,15 +27,75 @@ final class Scene implements Closeable {
         t=Math.max(0,Math.min(1,t));
         return t*t*(3-2*t);
     }
+    // Normalized displacement from rest, with time in seconds.
+    static final class Spring {
+        final double decay, discriminant, duration;
+        Spring(double mass,double damping,double stiffness,double duration){
+            decay=damping/(2*mass);
+            discriminant=decay*decay-stiffness/mass;
+            this.duration=duration;
+        }
+        static Spring read(Node n){
+            if(n==null || !"CASpringAnimation".equals(n.attr("type")) ||
+               !"opacity".equals(n.attr("keyPath")) || n.number("velocity",0)!=0)return null;
+            double m=n.number("mass",1), d=n.number("damping",10),
+                   k=n.number("stiffness",100), t=n.number("duration",0);
+            if(!(m>0 && d>0 && k>0 && t>0 && t<=1.2 && Double.isFinite(m+d+k)))return null;
+            return new Spring(m,d,k,t);
+        }
+        float progress(long ms){
+            double t=ms/1000.0;
+            if(t<=0)return 0;
+            if(t+1e-7>=duration)return 1;
+            double w=Math.sqrt(Math.abs(discriminant)), residual;
+            if(w<1e-6)residual=Math.exp(-decay*t)*(1+decay*t);
+            else if(discriminant<0)
+                residual=Math.exp(-decay*t)*(Math.cos(w*t)+decay/w*Math.sin(w*t));
+            else residual=((decay+w)*Math.exp((w-decay)*t)
+                          -(decay-w)*Math.exp(-(w+decay)*t))/(2*w);
+            return (float)Math.max(0,Math.min(1,1-residual));
+        }
+    }
+    final List<Layer> fades=new ArrayList<>();
+    void bindFades(Node root,Map<String,Layer> byId){
+        Node transitions=root.child("stateTransitions");
+        if(transitions==null)return;
+        for(Node tr:transitions.children){
+            String to=tr.attr("toState"),from=tr.attr("fromState");
+            boolean unlock=to.equals("Unlock");
+            if(!unlock&&!to.equals("Locked"))continue;
+            boolean exact=from.equals(unlock?"Locked":"Unlock");
+            Node elements=tr.child("elements");
+            if((!exact&&!from.equals("*"))||elements==null)continue;
+            for(Node e:elements.children){
+                Layer l=byId.get(e.attr("targetId"));
+                if(l==null||!l.home.containsKey("opacity")||!"opacity".equals(e.attr("key")))continue;
+                Spring spring=Spring.read(e.child("animation"));
+                if(spring==null)continue;
+                if(l.enter==null&&l.exit==null)fades.add(l);
+                if(unlock){if(exact||l.enter==null)l.enter=spring;}
+                else if(exact||l.exit==null)l.exit=spring;
+            }
+        }
+    }
+    float previewAt(long ms){
+        long t=ms%8000;
+        boolean unlock=t>=1400&&t<5900;
+        long elapsed=unlock?t-1400:t<1400?t+2100:t-5900;
+        for(Layer l:fades)l.fade(unlock,elapsed,unlock?0:1);
+        return previewPhase(ms);
+    }
     void bindStates(Node root,Layer layer){
         Node states=root.child("states");
         if(states==null)return;
+        layer.wallpaperStates=true;
         Map<String,Layer> byId=new HashMap<>();
         layer.index(byId);
         for(Node state:states.children){
             String name=state.attr("name");
             boolean home=name.equals("Unlock")||name.equals("Home");
-            if(!home&&!name.equals("Locked")&&!name.equals("Lock"))continue;
+            boolean sleep=name.equals("Sleep");
+            if(!home&&!sleep&&!name.equals("Locked")&&!name.equals("Lock"))continue;
             Node elements=state.child("elements");
             if(elements==null)continue;
             for(Node e:elements.children){
@@ -43,13 +103,20 @@ final class Scene implements Closeable {
                 Node v=e.child("value");
                 if(target==null||v==null||!e.tag.equals("LKStateSetValue"))continue;
                 String key=e.attr("keyPath");
-                if(!Arrays.asList("position.x","position.y","bounds.size.width","bounds.size.height","opacity").contains(key))continue;
+                if(key.equals("backgroundColor") && sleep){
+                    target.sleepColor=tuple(v.get("value"),0,0,0,1);
+                    hasSleep=true;
+                    continue;
+                }
+                if(!Arrays.asList("position.x","position.y","bounds.size.width","bounds.size.height","opacity","transform.scale.xy","transform.rotation.z").contains(key))continue;
                 float n=v.number("value",Float.NaN);
                 if(!Float.isFinite(n))continue;
-                (home?target.home:target.lock).put(key,n);
+                (sleep?target.sleep:home?target.home:target.lock).put(key,n);
+                if(sleep)hasSleep=true;
                 if(home){hasUnlock=true;interval=33;}
             }
         }
+        bindFades(root,byId);
     }
     long interval=500;
     void add(Layer layer,Track track){
@@ -94,8 +161,21 @@ final class Scene implements Closeable {
         final List<Layer> children=new ArrayList<>();
         final List<Track> animations=new ArrayList<>();
         String image;
+        // Stateful wallpaper exports may explicitly use a bottom-left origin.
+        boolean wallpaperStates;
+        boolean bottomUp(){
+            return ("0".equals(props.get("geometryFlipped"))||"false".equals(props.get("geometryFlipped")))
+                && wallpaperStates;
+        }
         Node colors;
-        final Map<String,Float> lock=new HashMap<>(),home=new HashMap<>();
+        Spring enter,exit;
+        float alphaPhase,alphaFrom;
+        void fade(boolean unlock,long elapsed,float start){
+            Spring spring=unlock?enter:exit;
+            float p=spring==null?ease(elapsed/900f):spring.progress(elapsed);
+            alphaPhase=start+((unlock?1:0)-start)*p;
+        }
+        final Map<String,Float> lock=new HashMap<>(),home=new HashMap<>(),sleep=new HashMap<>();
         void index(Map<String,Layer> byId){
             if(props.containsKey("id"))byId.put(props.get("id"),this);
             for(Layer c:children)c.index(byId);
@@ -103,6 +183,8 @@ final class Scene implements Closeable {
         float pose(String key,float fallback,long ms,float phase){
             float base=at(key,fallback,ms);
             float a=lock.getOrDefault(key,base), b=home.getOrDefault(key,a);
+            // Negative phase interpolates from Locked (0) to Sleep (-1).
+            if(phase<0)return a+(sleep.getOrDefault(key,a)-a)*Math.min(1,-phase);
             // Retain ambient opacity animation while fading between poses.
             if(key.equals("opacity")&&a>0&&lock.containsKey(key)){
                 for(Track t:animations)if(t.key.equals(key))
@@ -110,9 +192,10 @@ final class Scene implements Closeable {
             }
             return a+(b-a)*phase;
         }
-        float[] bounds,pos,anchor;
+        float[] bounds,pos,anchor,background,sleepColor;
         Layer(Node n){
             props=n;
+            if(n.containsKey("backgroundColor"))background=tuple(n.get("backgroundColor"),0,0,0,1);
             bounds=tuple(n.get("bounds"),0,0,0,0);
             pos=tuple(n.get("position"),bounds[2]/2,bounds[3]/2);
             anchor=tuple(n.get("anchorPoint"),.5f,.5f);
@@ -163,7 +246,7 @@ final class Scene implements Closeable {
                     }
                 }
                 if((tracks>0||hasUnlock)&&!assets.isEmpty())return;
-                roots.clear();assets.clear();hasUnlock=false;gradients=0;tracks=layers=unsupported=0;interval=500;
+                fades.clear();roots.clear();assets.clear();hasUnlock=hasSleep=false;gradients=0;tracks=layers=unsupported=0;interval=500;
             }
             throw new IOException("未找到支持的图片动画，未替换原壁纸");
         }catch(Exception ex){zip.close();throw ex;}
@@ -222,7 +305,7 @@ final class Scene implements Closeable {
                 l.colors=colors;gradients++;
             }
         }
-        n.children.removeIf(child->!child.tag.equals("states"));
+        n.children.removeIf(child->!child.tag.equals("states")&&!child.tag.equals("stateTransitions"));
         return l;
     }
     // BitmapFactory reads the header and pixels in separate passes. Reopen the

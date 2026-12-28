@@ -33,7 +33,8 @@ final class Renderer implements Closeable {
         paint.setShader(null);
     }
     final Paint paint=new Paint(Paint.FILTER_BITMAP_FLAG|Paint.ANTI_ALIAS_FLAG);
-    final LruCache<String,Bitmap> cache=new LruCache<String,Bitmap>(24*1024*1024){
+    final boolean highResolution=Runtime.getRuntime().maxMemory()>=256L*1024*1024;
+    final LruCache<String,Bitmap> cache=new LruCache<String,Bitmap>((highResolution?40:24)*1024*1024){
         protected int sizeOf(String key,Bitmap b){return b.getAllocationByteCount();}
     };
     Renderer(File file)throws Exception{scene=new Scene(file);}
@@ -51,17 +52,19 @@ final class Renderer implements Closeable {
             throw new IOException("无法识别图片，或图片长边超过 8192 像素");
         o.inJustDecodeBounds=false;
         o.inSampleSize=1;
-        while((long)o.outWidth*o.outHeight/o.inSampleSize/o.inSampleSize>3000000)o.inSampleSize*=2;
+        int budget=highResolution?6000000:3000000;
+        while((long)o.outWidth*o.outHeight/o.inSampleSize/o.inSampleSize>budget)o.inSampleSize*=2;
         try(InputStream in=scene.openImage(path)){
             b=BitmapFactory.decodeStream(in,null,o);
         }
         if(b==null)throw new IOException("图片解码失败");
+        android.util.Log.d("HyperCanvas","texture "+b.getWidth()+"x"+b.getHeight());
         cache.put(path,b);
         return b;
     }
     Bitmap preview(long ms)throws IOException{
         Bitmap b=Bitmap.createBitmap(360,756,Bitmap.Config.ARGB_8888);
-        phase=Scene.previewPhase(ms);
+        phase=scene.previewAt(ms);
         draw(new Canvas(b),ms);
         return b;
     }
@@ -79,31 +82,49 @@ final class Renderer implements Closeable {
             float scale=Math.max(canvas.getWidth()/w,canvas.getHeight()/h);
             canvas.translate((canvas.getWidth()-w*scale)/2,(canvas.getHeight()-h*scale)/2);
             canvas.scale(scale,scale);
-            layer(canvas,l,ms,1,w,h,true);
+            boolean bottomUp=l.bottomUp();
+            if(bottomUp){
+                canvas.translate(0,h);
+                canvas.scale(1,-1);
+            }
+            layer(canvas,l,ms,1,w,h,true,bottomUp);
             canvas.restoreToCount(save);
         }
     }
-    void layer(Canvas c,Scene.Layer l,long ms,float parent,float width,float height,boolean root)throws IOException{
-        float alpha=parent*Math.min(1,l.pose("opacity",1,ms,phase));
+    void layer(Canvas c,Scene.Layer l,long ms,float parent,float width,float height,boolean root,boolean bottomUp)throws IOException{
+        float alpha=parent*Math.min(1,l.pose("opacity",1,ms,phase>=0&&(l.enter!=null||l.exit!=null)?l.alphaPhase:phase));
         if(alpha<=0||l.at("hidden",l.props.flag("hidden")?1:0,ms)>0)return;
         float w=l.pose("bounds.size.width",l.bounds[2]>0?l.bounds[2]:width,ms,phase);
         float h=l.pose("bounds.size.height",l.bounds[3]>0?l.bounds[3]:height,ms,phase);
         int save=c.save();
         float ax=l.anchor[0]*w,ay=l.anchor[1]*h;
         c.translate(l.pose("position.x",root?ax:l.pos[0],ms,phase),l.pose("position.y",root?ay:l.pos[1],ms,phase));
-        c.rotate((float)Math.toDegrees(l.at("transform.rotation.z",l.at("transform.rotation",0,ms),ms)));
-        float scale=l.at("transform.scale.xy",l.at("transform.scale",1,ms),ms);
+        c.rotate((float)Math.toDegrees(l.pose("transform.rotation.z",l.at("transform.rotation",0,ms),ms,phase)));
+        float scale=l.pose("transform.scale.xy",l.at("transform.scale",1,ms),ms,phase);
         c.scale(scale*l.at("transform.scale.x",1,ms),scale*l.at("transform.scale.y",1,ms));
         c.translate(-ax,-ay);
         if(l.props.flag("masksToBounds"))c.clipRect(0,0,w,h);
+        float[] bg=phase<=-1 && l.sleepColor!=null?l.sleepColor:l.background;
+        if(bg!=null && w>0 && h>0){
+            paint.setColor(Color.argb(channel(alpha*bg[3]),channel(bg[0]),channel(bg[1]),channel(bg[2])));
+            c.drawRect(0,0,w,h,paint);
+            paint.setColor(Color.WHITE);
+        }
         if(l.colors!=null&&w>0&&h>0)gradient(c,l,w,h,alpha);
         String src=l.imageAt(ms);
         if(src!=null && w>0 && h>0 && !c.quickReject(0,0,w,h,Canvas.EdgeType.AA)){
             paint.setAlpha(Math.round(255*alpha));
+            // Reverse only the image scan direction, preserving the layer transform.
+            int imageSave=c.save();
+            if(bottomUp){
+                c.translate(0,h);
+                c.scale(1,-1);
+            }
             c.drawBitmap(texture(src),null,new RectF(0,0,w,h),paint);
+            c.restoreToCount(imageSave);
         }
         c.translate(-l.bounds[0],-l.bounds[1]);
-        for(Scene.Layer child:l.children)layer(c,child,ms,alpha,w,h,false);
+        for(Scene.Layer child:l.children)layer(c,child,ms,alpha,w,h,false,bottomUp);
         c.restoreToCount(save);
     }
 }

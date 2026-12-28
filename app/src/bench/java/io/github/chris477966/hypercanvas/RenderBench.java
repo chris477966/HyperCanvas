@@ -4,10 +4,36 @@ import android.app.Instrumentation;
 import android.graphics.Bitmap;
 import android.os.Bundle;
 import java.io.File;
+import java.io.IOException;
 
 /** Offline, isolated APK only. Output counts; never export package assets or screenshots. */
 public class RenderBench extends Instrumentation {
-    public void onCreate(Bundle args){start();}
+    boolean checkImport;
+    public void onCreate(Bundle args){
+        checkImport=args!=null && "true".equals(args.getString("checkImport"));
+        start();
+    }
+    // Only for a fresh disposable testbed with the generated demo fixture.
+    void verifyRecovery() throws Exception {
+        File dir=getTargetContext().getFilesDir();
+        File current=new File(dir,"current.zip");
+        File demo=new File(dir,"demo.tendies");
+        if(current.exists() || !demo.isFile()) throw new IOException("Need fresh testbed and demo");
+        android.content.Intent launch=new android.content.Intent(getTargetContext(),MainActivity.class)
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+        MainActivity a=(MainActivity)startActivitySync(launch);
+        try{
+            for(File input:new File[]{demo,new File(dir,"missing.tendies")}){
+                runOnMainSync(()->a.load(android.net.Uri.fromFile(input)));
+                MainActivity.IO.submit(()->{}).get(15,java.util.concurrent.TimeUnit.SECONDS);
+                boolean[] ready={false};
+                runOnMainSync(()->ready[0]=a.loaded && a.apply.isEnabled() && a.preview!=null
+                    && (input==demo || a.info.getText().toString().contains("导入失败")));
+                if(!ready[0] || !java.util.Arrays.equals(java.nio.file.Files.readAllBytes(current.toPath()),
+                        java.nio.file.Files.readAllBytes(demo.toPath()))) throw new IOException("Recovery failed");
+            }
+        }finally{runOnMainSync(a::finish);}
+    }
     public void onStart(){
         File[] files=getTargetContext().getFilesDir().listFiles();
         if(files!=null)for(File file:files){
@@ -20,6 +46,18 @@ public class RenderBench extends Instrumentation {
                 }
                 Bitmap first=r.preview(0);
                 if(r.scene.hasUnlock){
+                    result.putInt("springLayers",r.scene.fades.size());
+                    Bitmap middle=r.preview(1600);
+                    result.putBoolean("transitionVisible",!first.sameAs(middle));
+                    if(!r.scene.fades.isEmpty()){
+                        // Hold ambient animation time fixed and substitute legacy easing.
+                        for(Scene.Layer l:r.scene.fades)l.alphaPhase=r.phase;
+                        Bitmap legacy=Bitmap.createBitmap(middle.getWidth(),middle.getHeight(),Bitmap.Config.ARGB_8888);
+                        r.draw(new android.graphics.Canvas(legacy),1600);
+                        result.putBoolean("springChangesPixels",!legacy.sameAs(middle));
+                        legacy.recycle();
+                    }
+                    middle.recycle();
                     Bitmap end=r.preview(3000);
                     int delta=0;
                     for(int y=0;y<first.getHeight();y+=2)for(int x=0;x<first.getWidth();x+=2){
@@ -45,6 +83,15 @@ public class RenderBench extends Instrumentation {
             }
             sendStatus(0,result);
         }
-        finish(0,new Bundle());
+        Bundle result=new Bundle();
+        if(checkImport)try{
+            verifyRecovery();
+            result.putString("recovery","PASS");
+        }catch(Exception e){
+            result.putString("recovery",e.toString());
+            finish(1,result);
+            return;
+        }
+        finish(0,result);
     }
 }

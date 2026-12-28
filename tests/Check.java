@@ -4,10 +4,16 @@ import javax.imageio.ImageIO;
 public class Check {
     static void check(boolean ok){if(!ok)throw new AssertionError();}
     public static void main(String[] args)throws Exception{
+        Scene.Spring spring=new Scene.Spring(2,50,300,.8);
+        check(spring.progress(0)==0 && spring.progress(800)==1);
+        check(Math.abs(spring.progress(200)-(1-3*Math.exp(-2)+2*Math.exp(-3)))<1e-5);
+        check(Math.abs(new Scene.Spring(1,20,100,1).progress(100)-(1-2/Math.E))<1e-5);
+        check(new Scene.Spring(1,10,100,1).progress(100)>.3);
         for(String path:args){
             File file=new File(path);
             try(Scene s=new Scene(file)){
                 if(file.getName().equals("demo.tendies")){
+                    check(!s.roots.get(0).bottomUp());
                     check(s.interval==500);
                     Scene.Layer l=s.roots.get(0);
                     check(l.imageAt(0).endsWith("a.png")&&l.imageAt(500).endsWith("b.png")&&l.imageAt(1000).endsWith("a.png"));
@@ -19,12 +25,43 @@ public class Check {
                     check(l.at("opacity",0,0)==1&&l.at("opacity",0,2000)==.5f&&l.at("opacity",0,4000)==1);
                 }
                 if(file.getName().equals("Apollo15.tendies")){
-                    check(s.hasUnlock&&s.gradients==3);
+                    check(s.hasUnlock&&s.gradients==3&&s.fades.size()==3);
+                    s.previewAt(1600);
+                    for(Scene.Layer l:s.fades)check(Math.abs(l.alphaPhase-spring.progress(200))<1e-5);
+                    s.previewAt(6100);
+                    for(Scene.Layer l:s.fades)check(Math.abs(l.alphaPhase+spring.progress(200)-1)<1e-5);
+                    s.previewAt(8000);
+                    for(Scene.Layer l:s.fades)check(l.alphaPhase==0);
+                    check(s.roots.get(1).bottomUp());
                     Scene.Layer craft=s.roots.get(1).children.get(1);
+                    check(s.roots.get(1).bounds[3]-craft.pose("position.y",0,0,0)==683);
+                    check(s.hasSleep);
+                    check(craft.pose("position.x",0,0,-1)==76);
+                    check(craft.pose("position.x",0,0,-.5f)==96);
                     check(craft.pose("position.x",0,0,Scene.previewPhase(0))==116);
                     check(craft.pose("position.x",0,3000,Scene.previewPhase(3000))==-401);
                     check(craft.pose("bounds.size.width",0,3000,1)>1600);
                     check(Scene.previewPhase(8000)==0);
+                }
+                if(file.getName().equals("HarmonyOSEmoji.tendies")){
+                    Scene.Layer backdrop=s.roots.get(0).children.get(0);
+                    check(backdrop.background[0]==.9083f && backdrop.sleepColor[0]==0);
+                    Scene.Layer group=s.roots.get(1).children.get(0);
+                    check(group.children.size()==6);
+                    int left=0,right=0;
+                    for(Scene.Layer emoji:group.children){
+                        float x=emoji.pose("position.x",0,0,1)-group.bounds[0];
+                        float scale=emoji.pose("transform.scale.xy",1,0,1);
+                        float size=scale*emoji.pose("bounds.size.width",0,0,1);
+                        check(Math.abs(size-103.6464f)<.01f);
+                        if(x<40)left++;
+                        if(x>350)right++;
+                    }
+                    check(left==3 && right==3);
+                    Scene.Layer first=group.children.get(0);
+                    check(first.pose("transform.scale.xy",1,0,0)==.7f);
+                    check(Math.abs(first.pose("transform.rotation.z",0,0,1)-.69648f)<.001);
+                    check(Math.abs(first.pose("transform.scale.xy",1,0,-1)-.9f)<.001);
                 }
                 int count=0;
                 for(String asset:s.assets){

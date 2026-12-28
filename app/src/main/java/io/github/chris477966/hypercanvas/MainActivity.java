@@ -11,7 +11,6 @@ import java.util.concurrent.*;
 public class MainActivity extends Activity {
     static final ExecutorService IO=Executors.newSingleThreadExecutor();
     Button pick,apply;
-    CheckBox loop;
     TextView info;
     ImageView cover;
     File current;
@@ -92,13 +91,6 @@ public class MainActivity extends Activity {
         info=new TextView(this);info.setTextSize(16);info.setPadding(0,pad,0,pad);
         info.setText("选择 .tendies 文件\n支持 CAML 图片序列，离线读取。");
         root.addView(info);
-        loop=new CheckBox(this);
-        loop.setText("在系统壁纸上也循环演示解锁转场");
-        loop.setChecked(getSharedPreferences("player",0).getBoolean("loop",false));
-        loop.setOnCheckedChangeListener((button,checked)->
-            getSharedPreferences("player",0).edit().putBoolean("loop",checked).apply());
-        loop.setVisibility(android.view.View.GONE);
-        root.addView(loop);
         pick=new Button(this);pick.setText("导入 .tendies");
         pick.setOnClickListener(v->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
                 .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),1));
@@ -129,6 +121,7 @@ public class MainActivity extends Activity {
         if(request==1 && result==RESULT_OK && data!=null && data.getData()!=null)load(data.getData());
     }
     void load(android.net.Uri uri){
+        boolean restore=uri!=null && loaded && apply.isEnabled();
         stopPreview(); loaded=false;
         pick.setEnabled(false);apply.setEnabled(false);info.setText("正在检查资源…");
         IO.execute(()->{
@@ -142,16 +135,32 @@ public class MainActivity extends Activity {
                         out.write(buf,0,n);
                     }
                 }
+                Bitmap image;
+                Scene s;
                 try(Renderer renderer=new Renderer(uri==null?current:tmp)){
-                    Bitmap image=renderer.preview(0);
-                    Scene s=renderer.scene;
-                    String msg=String.format("%d 图层 · %d 动画 · %d 渐变",s.layers,s.tracks,s.gradients)
-                        +(s.hasUnlock?"\n预览每 8 秒演示锁屏和解锁。默认壁纸跟随系统锁定状态。":"\n部分兼容，脚本及高级效果未执行。");
-                    if(uri!=null && !tmp.renameTo(current)) throw new IOException("无法保存");
-                    runOnUiThread(()->{loop.setVisibility(s.hasUnlock?android.view.View.VISIBLE:android.view.View.GONE);cover.setImageBitmap(image);info.setText(msg);apply.setEnabled(true);loaded=true;startPreview();});
+                    image=renderer.preview(0);
+                    s=renderer.scene;
                 }
+                String msg=String.format("%d 图层 · %d 动画 · %d 渐变",s.layers,s.tracks,s.gradients)
+                    +(s.hasUnlock?"\n仅预览循环演示。应用到锁屏和桌面后，转场跟随解锁。":"\n未识别到解锁姿态，仅播放普通动画。");
+                // Commit only after validation and renderer cleanup both succeed.
+                if(uri!=null && !tmp.renameTo(current)) throw new IOException("无法保存");
+                runOnUiThread(()->{
+                    cover.setImageBitmap(image);
+                    info.setText(msg);
+                    apply.setEnabled(true);
+                    loaded=true;
+                    startPreview();
+                });
             }catch(Exception e){
-                runOnUiThread(()->info.setText("导入失败，保留原文件。\n"+(e instanceof java.util.zip.ZipException?"无效压缩包":e.getMessage())));
+                runOnUiThread(()->{
+                    String reason=e instanceof java.util.zip.ZipException?"无效压缩包":e.getMessage();
+                    String status=uri==null?"无法读取当前壁纸":restore?"导入失败，继续预览原壁纸":"导入失败";
+                    info.setText(reason==null?status:status+"\n"+reason);
+                    loaded=restore;
+                    apply.setEnabled(restore);
+                    startPreview();
+                });
             }finally{tmp.delete();runOnUiThread(()->pick.setEnabled(true));}
         });
     }
