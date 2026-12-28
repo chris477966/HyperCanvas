@@ -1,27 +1,34 @@
-# HyperCanvas
+# HyperCanvas 0.2.0
 
-Android 10+ 离线动态壁纸原型。通过系统文件选择器读取 Nugget 的 .tendies 包，无需 Root、LSPosed、联网或全盘存储权限。项目独立实现，未包含第三方壁纸。
+Android 10+ 离线动态壁纸原型。通过文件选择器导入 Nugget 的 .tendies 文件，无需 Root、LSPosed、联网或全盘存储权限。仓库只提供原创几何测试图生成代码。
 
-## 试用
+## 使用
 
-安装 Debug APK，点「导入 .tendies」，选择文件。检查应用内循环动画和时长后点「打开系统动态壁纸列表」，再选 HyperCanvas 预览。系统决定可用的桌面和锁屏选项。仅保留一个当前包，成功导入会替换本地副本。已启用的壁纸在重新可见时可能切换到新包。请只打开来源可信的文件。
+1. 安装普通 Debug 包。导入前请自行保存原始 .tendies 文件。只使用可信来源的包。
+2. 点「导入 .tendies」。**导入成功会替换唯一的当前副本**。如果已经把 HyperCanvas 设为壁纸，下次壁纸重新可见时可能直接切换到新包。
+3. 应用内预览会循环显示画面。点「打开系统动态壁纸列表」，选择 HyperCanvas，再由系统确认使用范围。HyperOS 4 的直接预览入口可能立即关闭，列表入口在测试机上可用。
+4. 想恢复旧画面时重新导入旧包。蓝紫测试包和行星测试包可通过 python3 tests/demo.py 生成。
 
-## 0.1 范围
+## 兼容范围
 
-读取 main.caml 中 CAKeyframeAnimation 的 contents 图片序列，按 XML 顺序和 duration 等间隔循环，选帧数最多的一条，居中裁切填屏，目标上限约 30 fps。0.1.1 起应用在前台循环预览，离开页面暂停解码。没有执行脚本或解压到共享目录。文件上限 128 MiB，每帧压缩数据上限 8 MiB。后续帧损坏可能停止播放。
+- 仅读取 ZIP 内 main.caml 及对应图片。按父路径分组，采用首个有可识别动画与图片的场景组，按 Background、Floating（及其他）、Foreground 顺序合成。支持嵌套图层、zPosition、锚点、边界裁切和相对资源路径。
+- 支持部分 CAKeyframeAnimation 和 CABasicAnimation。解析图片序列、标量位移、关键帧 CGPoint 位移、旋转、缩放、透明度、显隐和尺寸。支持 keyTimes、时长、速度、延迟、偏移、循环、反向，以及近似缓动。未实现完整 Core Animation 语义。
+- Canvas 软件绘制，单渲染实例使用 24 MiB 纹理缓存。预览为 360×756，系统壁纸按屏幕居中裁切。帧间隔通常为 33 ms，简单序列按帧间隔降频。离开前台或壁纸不可见时暂停。
+- 忽略脚本、复杂矩阵、粒子、滤镜、状态转场和系统私有组件。锁屏与桌面共用同一套动画。未接管 AOD。识别出轨道并不保证视觉还原，部分不支持的资源会被跳过，损坏的后续帧可能中断播放。
+- 包大小上限 128 MiB，单张编码图片 8 MiB，最多 6000 个 ZIP 条目，每组最多 512 个图层。导入只渲染首帧做初筛。
 
-不合成其他图层，不处理 keyTimes、滤镜、粒子、脚本、Apple 系统组件及三态。未实测小米机型。后续先实现图层变换和状态时间轴，再验证 HyperOS 系统联动。
-
-## 构建与验证
+## 构建及测试
 
 JDK 17、Android SDK 35、Gradle 8.7。设置 ANDROID_HOME 后在根目录执行。
 
 ```sh
+sh tests/test.sh
+python3 tests/inspect_tendies.py orbit.tendies
+# 仅在一次性模拟器运行，可在末尾追加本地合法取得的 .tendies 路径
+ANDROID_SERIAL=emulator-5584 sh tests/android.sh demo.tendies orbit.tendies
 ./gradlew assembleDebug
-python3 tests/demo.py
-javac -encoding UTF-8 -d app/build/check app/src/main/java/io/github/chris477966/hypercanvas/Scene.java tests/Check.java
-java -cp app/build/check io.github.chris477966.hypercanvas.Check demo.tendies
-python3 tests/inspect_tendies.py demo.tendies
 ```
 
-demo.tendies 是两色循环测试包。桌面 JVM 回归测试读取 24 个社区样本，5 个能抽取至少一条图片序列并解码所选序列，19 个未找到符合条件的序列。此结果不代表画面完整还原。格式参考 [Nugget](https://github.com/leminlimez/Nugget) 和 [社区样本库](https://github.com/SerStars/Nugget-Wallpapers)。
+tests/android.sh 使用独立的 .testbed 包和 instrumentation，遍历其私有 files 目录下所有样本。复测前清理模拟器测试应用以免混入上轮文件。普通包不包含测试入口。RenderBench 解码所选资源并将 5 个时间点的画面分别与首帧比较，changed 是像素有变化的次数。测试不对画面内容打分。
+
+格式参考 [Nugget](https://github.com/leminlimez/Nugget) 和 [社区样本库](https://github.com/SerStars/Nugget-Wallpapers)。

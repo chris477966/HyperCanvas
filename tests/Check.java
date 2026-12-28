@@ -2,18 +2,32 @@ package io.github.chris477966.hypercanvas;
 import java.io.*;
 import javax.imageio.ImageIO;
 public class Check {
+    static void check(boolean ok){if(!ok)throw new AssertionError();}
     public static void main(String[] args)throws Exception{
         for(String path:args){
-            File f=new File(path);
-            try(Scene s=new Scene(f)){
-                if(s.index(0)!=0 || s.index(500)!=1 && f.getName().equals("demo.tendies"))
-                    throw new AssertionError();
-                for(int i=0;i<s.frames.size();i++)
-                    if(ImageIO.read(new ByteArrayInputStream(s.frame(i)))==null) throw new AssertionError(path);
-                System.out.println(f.getName()+" "+s.frames.size()+" "+s.seconds);
-            }catch(IOException e){
-                if(f.getName().equals("demo.tendies"))throw e;
-                System.out.println(f.getName()+" "+e.getMessage());
+            File file=new File(path);
+            try(Scene s=new Scene(file)){
+                if(file.getName().equals("demo.tendies")){
+                    check(s.interval==500);
+                    Scene.Layer l=s.roots.get(0);
+                    check(l.imageAt(0).endsWith("a.png")&&l.imageAt(500).endsWith("b.png")&&l.imageAt(1000).endsWith("a.png"));
+                }
+                if(file.getName().equals("orbit.tendies")){
+                    Scene.Layer l=s.roots.get(1).children.get(0);
+                    check(s.tracks==4&&s.layers==3&&s.assets.size()==2);
+                    check(l.at("position.x",0,500)==300&&l.at("position.x",0,250)==200);
+                    check(l.at("opacity",0,0)==1&&l.at("opacity",0,2000)==.5f&&l.at("opacity",0,4000)==1);
+                }
+                int count=0;
+                for(String asset:s.assets){
+                    byte[] data=s.bytes(asset);
+                    if(ImageIO.read(new ByteArrayInputStream(data))!=null)count++;
+                    else System.out.println("unreadable "+file.getName()+" "+asset.substring(asset.lastIndexOf('/')+1));
+                }
+                System.out.printf("%s layers=%d tracks=%d decoded=%d/%d%n",file.getName(),s.layers,s.tracks,count,s.assets.size());
+            }catch(IOException ex){
+                if(!path.contains("/packs/"))throw ex;
+                System.out.println(file.getName()+" skipped "+ex.getMessage());
             }
         }
     }

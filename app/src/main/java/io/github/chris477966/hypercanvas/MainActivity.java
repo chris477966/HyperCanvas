@@ -43,7 +43,7 @@ public class MainActivity extends Activity {
     }
     // Main thread schedules one decode at a time. Scene access stays on IO.
     final class Preview implements Runnable {
-        Scene scene;
+        Renderer scene;
         long epoch;
         void close(){
             if(scene!=null)try{scene.close();}catch(IOException ignored){}
@@ -53,13 +53,12 @@ public class MainActivity extends Activity {
             IO.execute(()->{
                 try{
                     if(scene==null){
-                        scene=new Scene(current);
+                        scene=new Renderer(current);
                         epoch=SystemClock.uptimeMillis();
                     }
                     long now=SystemClock.uptimeMillis();
-                    int index=scene.index(now-epoch);
-                    Bitmap frame=Live.decode(scene,index);
-                    long delay=Math.max(33,Math.round(scene.seconds*1000/scene.frames.size()));
+                    Bitmap frame=scene.preview(now-epoch);
+                    long delay=scene.scene.interval;
                     runOnUiThread(()->{
                         if(preview!=this){frame.recycle();return;}
                         cover.setImageBitmap(frame);
@@ -135,9 +134,10 @@ public class MainActivity extends Activity {
                         out.write(buf,0,n);
                     }
                 }
-                try(Scene s=new Scene(uri==null?current:tmp)){
-                    Bitmap image=Live.decode(s,0);
-                    String msg=String.format("%d 帧   ·   %.2f 秒   ·   %d 条序列\n仅循环最长序列，忽略其他图层、转场和脚本。\n在系统列表中点 HyperCanvas 预览。",s.frames.size(),s.seconds,s.tracks);
+                try(Renderer renderer=new Renderer(uri==null?current:tmp)){
+                    Bitmap image=renderer.preview(0);
+                    Scene s=renderer.scene;
+                    String msg=String.format("%d 图层   ·   %d 条动画   ·   %d 张图片\n部分兼容，忽略脚本、滤镜和状态转场。\n在系统列表中点 HyperCanvas 预览。",s.layers,s.tracks,s.assets.size());
                     if(uri!=null && !tmp.renameTo(current)) throw new IOException("无法保存");
                     runOnUiThread(()->{cover.setImageBitmap(image);info.setText(msg);apply.setEnabled(true);loaded=true;startPreview();});
                 }
