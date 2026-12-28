@@ -14,6 +14,68 @@ public class MainActivity extends Activity {
     TextView info;
     ImageView cover;
     File current;
+    boolean resumed, loaded;
+    Preview preview;
+
+    @Override protected void onResume(){
+        super.onResume();
+        resumed=true;
+        startPreview();
+    }
+    @Override protected void onPause(){
+        resumed=false;
+        stopPreview();
+        super.onPause();
+    }
+    void stopPreview(){
+        Preview old=preview;
+        preview=null;
+        if(old!=null){
+            cover.removeCallbacks(old);
+            IO.execute(old::close);
+        }
+    }
+    void startPreview(){
+        if(resumed && loaded && preview==null){
+            preview=new Preview();
+            cover.post(preview);
+        }
+    }
+    // Main thread schedules one decode at a time. Scene access stays on IO.
+    final class Preview implements Runnable {
+        Scene scene;
+        long epoch;
+        void close(){
+            if(scene!=null)try{scene.close();}catch(IOException ignored){}
+        }
+        public void run(){
+            if(preview!=this)return;
+            IO.execute(()->{
+                try{
+                    if(scene==null){
+                        scene=new Scene(current);
+                        epoch=SystemClock.uptimeMillis();
+                    }
+                    long now=SystemClock.uptimeMillis();
+                    int index=scene.index(now-epoch);
+                    Bitmap frame=Live.decode(scene,index);
+                    long delay=Math.max(33,Math.round(scene.seconds*1000/scene.frames.size()));
+                    runOnUiThread(()->{
+                        if(preview!=this){frame.recycle();return;}
+                        cover.setImageBitmap(frame);
+                        cover.postDelayed(this,Math.max(1,now+delay-SystemClock.uptimeMillis()));
+                    });
+                }catch(Exception ex){
+                    runOnUiThread(()->{
+                        if(preview!=this)return;
+                        stopPreview();
+                        info.setText("预览中断，请检查图片序列");
+                        apply.setEnabled(false);
+                    });
+                }
+            });
+        }
+    }
     public void onCreate(Bundle b){
         super.onCreate(b);
         current=new File(getFilesDir(),"current.zip");
@@ -49,6 +111,7 @@ public class MainActivity extends Activity {
         if(request==1 && result==RESULT_OK && data!=null && data.getData()!=null)load(data.getData());
     }
     void load(android.net.Uri uri){
+        stopPreview(); loaded=false;
         pick.setEnabled(false);apply.setEnabled(false);info.setText("正在检查资源…");
         IO.execute(()->{
             File tmp=new File(getFilesDir(),"import.tmp");
@@ -65,7 +128,7 @@ public class MainActivity extends Activity {
                     Bitmap image=Live.decode(s,0);
                     String msg=String.format("%d 帧   ·   %.2f 秒   ·   %d 条序列\n仅循环最长序列，忽略其他图层、转场和脚本。",s.frames.size(),s.seconds,s.tracks);
                     if(uri!=null && !tmp.renameTo(current)) throw new IOException("无法保存");
-                    runOnUiThread(()->{cover.setImageBitmap(image);info.setText(msg);apply.setEnabled(true);});
+                    runOnUiThread(()->{cover.setImageBitmap(image);info.setText(msg);apply.setEnabled(true);loaded=true;startPreview();});
                 }
             }catch(Exception e){
                 runOnUiThread(()->info.setText("导入失败，保留原文件。\n"+(e instanceof java.util.zip.ZipException?"无效压缩包":e.getMessage())));
