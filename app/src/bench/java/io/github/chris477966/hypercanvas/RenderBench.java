@@ -19,6 +19,19 @@ public class RenderBench extends Instrumentation {
                     try{r.texture(path);ok++;}catch(Exception ignored){}
                 }
                 Bitmap first=r.preview(0);
+                if(r.scene.hasUnlock){
+                    Bitmap end=r.preview(3000);
+                    int delta=0;
+                    for(int y=0;y<first.getHeight();y+=2)for(int x=0;x<first.getWidth();x+=2){
+                        int a=first.getPixel(x,y),b=end.getPixel(x,y);
+                        for(int shift=0;shift<=16;shift+=8){
+                            if(Math.abs(((a>>shift)&255)-((b>>shift)&255))>=20){delta++;break;}
+                        }
+                    }
+                    result.putInt("changedPercent",delta*400/(first.getWidth()*first.getHeight()));
+                    result.putBoolean("returnsToStartPose",Scene.previewPhase(8000)==0);
+                    end.recycle();
+                }
                 int changed=0;
                 for(int t:new int[]{173,537,1245,2517,4321}){
                     Bitmap next=r.preview(t);

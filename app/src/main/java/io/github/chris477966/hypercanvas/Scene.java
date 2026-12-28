@@ -16,6 +16,41 @@ final class Scene implements Closeable {
     int tracks,layers,unsupported,groups;
     boolean scripts;
     int nodes;
+    boolean hasUnlock;
+    int gradients;
+    // The app demonstrates the original poses. The service normally follows Keyguard.
+    static float previewPhase(long ms){
+        long t=ms%8000;
+        return ease(Math.min(t-1400,6800-t)/900f);
+    }
+    static float ease(float t){
+        t=Math.max(0,Math.min(1,t));
+        return t*t*(3-2*t);
+    }
+    void bindStates(Node root,Layer layer){
+        Node states=root.child("states");
+        if(states==null)return;
+        Map<String,Layer> byId=new HashMap<>();
+        layer.index(byId);
+        for(Node state:states.children){
+            String name=state.attr("name");
+            boolean home=name.equals("Unlock")||name.equals("Home");
+            if(!home&&!name.equals("Locked")&&!name.equals("Lock"))continue;
+            Node elements=state.child("elements");
+            if(elements==null)continue;
+            for(Node e:elements.children){
+                Layer target=byId.get(e.attr("targetId"));
+                Node v=e.child("value");
+                if(target==null||v==null||!e.tag.equals("LKStateSetValue"))continue;
+                String key=e.attr("keyPath");
+                if(!Arrays.asList("position.x","position.y","bounds.size.width","bounds.size.height","opacity").contains(key))continue;
+                float n=v.number("value",Float.NaN);
+                if(!Float.isFinite(n))continue;
+                (home?target.home:target.lock).put(key,n);
+                if(home){hasUnlock=true;interval=33;}
+            }
+        }
+    }
     long interval=500;
     void add(Layer layer,Track track){
         if(track==null){unsupported++;return;}
@@ -59,6 +94,22 @@ final class Scene implements Closeable {
         final List<Layer> children=new ArrayList<>();
         final List<Track> animations=new ArrayList<>();
         String image;
+        Node colors;
+        final Map<String,Float> lock=new HashMap<>(),home=new HashMap<>();
+        void index(Map<String,Layer> byId){
+            if(props.containsKey("id"))byId.put(props.get("id"),this);
+            for(Layer c:children)c.index(byId);
+        }
+        float pose(String key,float fallback,long ms,float phase){
+            float base=at(key,fallback,ms);
+            float a=lock.getOrDefault(key,base), b=home.getOrDefault(key,a);
+            // Retain ambient opacity animation while fading between poses.
+            if(key.equals("opacity")&&a>0&&lock.containsKey(key)){
+                for(Track t:animations)if(t.key.equals(key))
+                    return Math.min(1,base*(a+(b-a)*phase)/a);
+            }
+            return a+(b-a)*phase;
+        }
         float[] bounds,pos,anchor;
         Layer(Node n){
             props=n;
@@ -104,11 +155,15 @@ final class Scene implements Closeable {
                 files.sort(Comparator.comparingInt(Scene::order));
                 for(String path:files){
                     Node doc=parse(new String(read(zip.getEntry(path),4194304),"UTF-8"));
-                    for(Node n:doc.children)if(isLayer(n))
-                        roots.add(layer(n,path.substring(0,path.lastIndexOf('/')+1)));
+                    for(Node n:doc.children)if(isLayer(n)){
+                        Layer root=layer(n,path.substring(0,path.lastIndexOf('/')+1));
+                        bindStates(n,root);
+                        n.children.clear();
+                        roots.add(root);
+                    }
                 }
-                if(tracks>0&&!assets.isEmpty())return;
-                roots.clear();assets.clear();tracks=layers=unsupported=0;interval=500;
+                if((tracks>0||hasUnlock)&&!assets.isEmpty())return;
+                roots.clear();assets.clear();hasUnlock=false;gradients=0;tracks=layers=unsupported=0;interval=500;
             }
             throw new IOException("未找到支持的图片动画，未替换原壁纸");
         }catch(Exception ex){zip.close();throw ex;}
@@ -161,7 +216,13 @@ final class Scene implements Closeable {
         Node children=n.child("sublayers");
         if(children!=null)for(Node c:children.children)if(isLayer(c))l.children.add(layer(c,base));
         l.children.sort(Comparator.comparingDouble(c->c.props.number("zPosition",0)));
-        n.children.clear();
+        if(n.tag.equals("CAGradientLayer")){
+            Node colors=n.child("colors");
+            if(colors!=null&&colors.children.size()>=2&&colors.children.size()<=128){
+                l.colors=colors;gradients++;
+            }
+        }
+        n.children.removeIf(child->!child.tag.equals("states"));
         return l;
     }
     // BitmapFactory reads the header and pixels in separate passes. Reopen the

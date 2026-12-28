@@ -11,6 +11,7 @@ import java.util.concurrent.*;
 public class MainActivity extends Activity {
     static final ExecutorService IO=Executors.newSingleThreadExecutor();
     Button pick,apply;
+    CheckBox loop;
     TextView info;
     ImageView cover;
     File current;
@@ -91,6 +92,13 @@ public class MainActivity extends Activity {
         info=new TextView(this);info.setTextSize(16);info.setPadding(0,pad,0,pad);
         info.setText("选择 .tendies 文件\n支持 CAML 图片序列，离线读取。");
         root.addView(info);
+        loop=new CheckBox(this);
+        loop.setText("在系统壁纸上也循环演示解锁转场");
+        loop.setChecked(getSharedPreferences("player",0).getBoolean("loop",false));
+        loop.setOnCheckedChangeListener((button,checked)->
+            getSharedPreferences("player",0).edit().putBoolean("loop",checked).apply());
+        loop.setVisibility(android.view.View.GONE);
+        root.addView(loop);
         pick=new Button(this);pick.setText("导入 .tendies");
         pick.setOnClickListener(v->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
                 .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),1));
@@ -137,9 +145,10 @@ public class MainActivity extends Activity {
                 try(Renderer renderer=new Renderer(uri==null?current:tmp)){
                     Bitmap image=renderer.preview(0);
                     Scene s=renderer.scene;
-                    String msg=String.format("%d 图层   ·   %d 条动画   ·   %d 张图片\n部分兼容，忽略脚本、滤镜和状态转场。\n在系统列表中点 HyperCanvas 预览。",s.layers,s.tracks,s.assets.size());
+                    String msg=String.format("%d 图层 · %d 动画 · %d 渐变",s.layers,s.tracks,s.gradients)
+                        +(s.hasUnlock?"\n预览每 8 秒演示锁屏和解锁。默认壁纸跟随系统锁定状态。":"\n部分兼容，脚本及高级效果未执行。");
                     if(uri!=null && !tmp.renameTo(current)) throw new IOException("无法保存");
-                    runOnUiThread(()->{cover.setImageBitmap(image);info.setText(msg);apply.setEnabled(true);loaded=true;startPreview();});
+                    runOnUiThread(()->{loop.setVisibility(s.hasUnlock?android.view.View.VISIBLE:android.view.View.GONE);cover.setImageBitmap(image);info.setText(msg);apply.setEnabled(true);loaded=true;startPreview();});
                 }
             }catch(Exception e){
                 runOnUiThread(()->info.setText("导入失败，保留原文件。\n"+(e instanceof java.util.zip.ZipException?"无效压缩包":e.getMessage())));

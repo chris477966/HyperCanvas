@@ -15,6 +15,28 @@ public class Live extends WallpaperService {
         volatile boolean visible,ready;
         Renderer scene;
         long epoch;
+        long lastPoll,changeAt;
+        float from,target;
+        boolean initialized;
+        final android.app.KeyguardManager keyguard=getSystemService(android.app.KeyguardManager.class);
+        void syncPose(long now){
+            if(!scene.scene.hasUnlock)return;
+            if(isPreview()||getSharedPreferences("player",0).getBoolean("loop",false)){
+                scene.phase=Scene.previewPhase(now-epoch);
+                initialized=false;
+                return;
+            }
+            if(!initialized||now-lastPoll>=100){
+                lastPoll=now;
+                float next=keyguard!=null&&keyguard.isKeyguardLocked()?0:1;
+                if(!initialized){
+                    from=target=next;initialized=true;
+                }else if(next!=target){
+                    from=scene.phase;target=next;changeAt=now;
+                }
+            }
+            scene.phase=from+(target-from)*Scene.ease((now-changeAt)/900f);
+        }
         Player(){thread.start();handler=new Handler(thread.getLooper());}
         void schedule(){
             handler.removeCallbacks(this);
@@ -40,6 +62,7 @@ public class Live extends WallpaperService {
                     scene=new Renderer(new File(getFilesDir(),"current.zip"));
                     epoch=now;
                 }
+                syncPose(now);
                 SurfaceHolder h=getSurfaceHolder();
                 Canvas c=h.lockCanvas();
                 if(c!=null)try{

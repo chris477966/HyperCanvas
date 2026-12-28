@@ -18,6 +18,14 @@ public class Check {
                     check(l.at("position.x",0,500)==300&&l.at("position.x",0,250)==200);
                     check(l.at("opacity",0,0)==1&&l.at("opacity",0,2000)==.5f&&l.at("opacity",0,4000)==1);
                 }
+                if(file.getName().equals("Apollo15.tendies")){
+                    check(s.hasUnlock&&s.gradients==3);
+                    Scene.Layer craft=s.roots.get(1).children.get(1);
+                    check(craft.pose("position.x",0,0,Scene.previewPhase(0))==116);
+                    check(craft.pose("position.x",0,3000,Scene.previewPhase(3000))==-401);
+                    check(craft.pose("bounds.size.width",0,3000,1)>1600);
+                    check(Scene.previewPhase(8000)==0);
+                }
                 int count=0;
                 for(String asset:s.assets){
                     try(InputStream data=s.openImage(asset)){

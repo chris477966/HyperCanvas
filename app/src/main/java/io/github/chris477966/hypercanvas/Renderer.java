@@ -7,6 +7,31 @@ import java.io.*;
 /** Single-threaded renderer shared by the preview and wallpaper service. */
 final class Renderer implements Closeable {
     final Scene scene;
+    float phase;
+    final java.util.Map<Scene.Layer,LinearGradient> gradients=new java.util.IdentityHashMap<>();
+    final Matrix matrix=new Matrix();
+    static int channel(float n){return Math.round(255*Math.min(1,Math.max(0,n)));}
+    void gradient(Canvas c,Scene.Layer l,float w,float h,float alpha){
+        LinearGradient shader=gradients.get(l);
+        if(shader==null){
+            int[] colors=new int[l.colors.children.size()];
+            for(int i=0;i<colors.length;i++){
+                Scene.Node n=l.colors.children.get(i);
+                float[] rgb=Scene.tuple(n.get("value"),0,0,0);
+                colors[i]=Color.argb(channel(n.number("opacity",1)),channel(rgb[0]),channel(rgb[1]),channel(rgb[2]));
+            }
+            float[] a=Scene.tuple(l.props.get("startPoint"),.5f,0);
+            float[] b=Scene.tuple(l.props.get("endPoint"),.5f,1);
+            shader=new LinearGradient(a[0],a[1],b[0],b[1],colors,null,Shader.TileMode.CLAMP);
+            gradients.put(l,shader);
+        }
+        matrix.setScale(w,h);
+        shader.setLocalMatrix(matrix);
+        paint.setAlpha(channel(alpha));
+        paint.setShader(shader);
+        c.drawRect(0,0,w,h,paint);
+        paint.setShader(null);
+    }
     final Paint paint=new Paint(Paint.FILTER_BITMAP_FLAG|Paint.ANTI_ALIAS_FLAG);
     final LruCache<String,Bitmap> cache=new LruCache<String,Bitmap>(24*1024*1024){
         protected int sizeOf(String key,Bitmap b){return b.getAllocationByteCount();}
@@ -36,6 +61,7 @@ final class Renderer implements Closeable {
     }
     Bitmap preview(long ms)throws IOException{
         Bitmap b=Bitmap.createBitmap(360,756,Bitmap.Config.ARGB_8888);
+        phase=Scene.previewPhase(ms);
         draw(new Canvas(b),ms);
         return b;
     }
@@ -58,18 +84,19 @@ final class Renderer implements Closeable {
         }
     }
     void layer(Canvas c,Scene.Layer l,long ms,float parent,float width,float height,boolean root)throws IOException{
-        float alpha=parent*Math.min(1,l.at("opacity",1,ms));
+        float alpha=parent*Math.min(1,l.pose("opacity",1,ms,phase));
         if(alpha<=0||l.at("hidden",l.props.flag("hidden")?1:0,ms)>0)return;
-        float w=l.at("bounds.size.width",l.bounds[2]>0?l.bounds[2]:width,ms);
-        float h=l.at("bounds.size.height",l.bounds[3]>0?l.bounds[3]:height,ms);
+        float w=l.pose("bounds.size.width",l.bounds[2]>0?l.bounds[2]:width,ms,phase);
+        float h=l.pose("bounds.size.height",l.bounds[3]>0?l.bounds[3]:height,ms,phase);
         int save=c.save();
         float ax=l.anchor[0]*w,ay=l.anchor[1]*h;
-        c.translate(l.at("position.x",root?ax:l.pos[0],ms),l.at("position.y",root?ay:l.pos[1],ms));
+        c.translate(l.pose("position.x",root?ax:l.pos[0],ms,phase),l.pose("position.y",root?ay:l.pos[1],ms,phase));
         c.rotate((float)Math.toDegrees(l.at("transform.rotation.z",l.at("transform.rotation",0,ms),ms)));
         float scale=l.at("transform.scale.xy",l.at("transform.scale",1,ms),ms);
         c.scale(scale*l.at("transform.scale.x",1,ms),scale*l.at("transform.scale.y",1,ms));
         c.translate(-ax,-ay);
         if(l.props.flag("masksToBounds"))c.clipRect(0,0,w,h);
+        if(l.colors!=null&&w>0&&h>0)gradient(c,l,w,h,alpha);
         String src=l.imageAt(ms);
         if(src!=null && w>0 && h>0 && !c.quickReject(0,0,w,h,Canvas.EdgeType.AA)){
             paint.setAlpha(Math.round(255*alpha));
