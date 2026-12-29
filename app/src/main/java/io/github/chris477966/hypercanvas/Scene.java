@@ -104,7 +104,11 @@ final class Scene implements Closeable {
                 if(target==null||v==null||!e.tag.equals("LKStateSetValue"))continue;
                 String key=e.attr("keyPath");
                 if(key.equals("backgroundColor") && sleep){
-                    target.sleepColor=tuple(v.get("value"),0,0,0,1);
+                    float[] color=tuple(v.get("value"),0,0,0,1);
+                    // Emoji compatibility: do not latch a non-final black transition
+                    // over a colored layer. Explicit final black remains a valid pose.
+                    if(!keepBaseColor(e.attr("final"),target.background,color))
+                        target.sleepColor=color;
                     hasSleep=true;
                     continue;
                 }
@@ -148,6 +152,11 @@ final class Scene implements Closeable {
             if(Float.isFinite(v) && Math.abs(v)<1e8)return v;
         }catch(NumberFormatException ignored){}
         return fallback;
+    }
+    static boolean keepBaseColor(String flag,float[] base,float[] sleep){
+        return "false".equals(flag) && base!=null && base[3]>0
+            && (base[0]>0||base[1]>0||base[2]>0)
+            && sleep[0]==0 && sleep[1]==0 && sleep[2]==0 && sleep[3]==1;
     }
     static float[] tuple(String s,float... defaults){
         if(s==null)return defaults;

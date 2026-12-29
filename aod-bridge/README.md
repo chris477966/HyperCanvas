@@ -1,6 +1,6 @@
 # HyperCanvas AOD Bridge 0.2.1-test
 
-HyperOS 4 / REDMI K90 实验模块。与主应用分开构建和安装。主应用源码基线仍是 0.2.8，真机样本为另一台设备构建的 0.2.12 testbed（versionCode 16）。未包含 APK、用户壁纸、密钥、设备日志或 OEM 代码。
+HyperOS 4 / REDMI K90 实验模块。与主应用分开构建和安装。当前主应用 0.2.14 已原生处理 Sleep，只需要 Bridge 的系统界面作用域。下文 0.2.12 testbed（versionCode 16）为旧版样本。未包含 APK、用户壁纸、密钥、设备日志或 OEM 代码。
 
 ## 构建
 
@@ -12,7 +12,7 @@ HyperOS 4 / REDMI K90 实验模块。与主应用分开构建和安装。主应�
 
 ## 范围与实测
 
-- 保留 SuperWallpaper Revived 的设备全屏支持。Bridge 作用域为系统界面和 HyperCanvas testbed。系统界面部分只针对默认锁屏主题下的 HyperCanvas Live，未改变其他服务的组件身份。若系统界面异常，停用本模块并重启。
+- 保留 SuperWallpaper Revived 的设备全屏支持。0.2.12 旧版使用系统界面和 HyperCanvas testbed 两个作用域。系统界面部分只针对默认锁屏主题下的 HyperCanvas Live，未改变其他服务的组件身份。若系统界面异常，停用本模块并重启。
 - 0.1.0 重新应用后实测支持由 0 变为 1，禁用原因从 4 变为 0。全屏样式仍由用户选择。
 - 0.2.0 给 0.2.12 测试包加入 540 ms 图层转场，避免等待约 6 秒的 Display DOZE。两次桌面熄屏分别绘制 31、30 帧，达到 Sleep=1。渲染完成不保证屏幕可见。未替换图层为截图。
 - 0.2.1 首次解锁后有限重试资格检查。重启实测 support=1、reason=0、on=0，支持已恢复，显示开关未恢复。尚未证明重启后全流程成功。

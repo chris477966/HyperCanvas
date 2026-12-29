@@ -14,18 +14,27 @@ public class Check {
             try(Scene s=new Scene(file)){
                 if(file.getName().equals("emoji.zip")){
                     check(s.hasSleep && s.hasUnlock);
-                    int different=0;
+                    float[] yellow={.9083f,.7409f,.2974f,1},black={0,0,0,1};
+                    check(Scene.keepBaseColor("false",yellow,black));
+                    check(!Scene.keepBaseColor("true",yellow,black));
+                    check(!Scene.keepBaseColor("",yellow,black));
+                    check(!Scene.keepBaseColor("false",yellow,yellow));
+                    int different=0, backgrounds=0;
                     java.util.ArrayDeque<Scene.Layer> all=new java.util.ArrayDeque<>(s.roots);
                     while(!all.isEmpty()){
                         Scene.Layer l=all.remove();
                         all.addAll(l.children);
+                        if(java.util.Arrays.equals(l.background,yellow)){
+                            check(l.sleepColor==null);
+                            backgrounds++;
+                        }
                         for(String k:l.sleep.keySet()){
                             float end=l.pose(k,0,0,-1);
                             check(l.blended(k,0,0,1,1)==end && l.blended(k,0,0,0,1)==end);
                             if(l.pose(k,0,0,1)!=end)different++;
                         }
                     }
-                    check(different>0);
+                    check(different>0 && backgrounds>0);
                 }
                 if(file.getName().equals("demo.tendies")){
                     check(!s.roots.get(0).bottomUp());

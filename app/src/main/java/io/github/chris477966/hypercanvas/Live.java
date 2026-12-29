@@ -22,6 +22,7 @@ public class Live extends WallpaperService {
         long sleepStart=-1, frozenAt=-1;
         boolean settled;
         boolean initialized,screenOff,wakePending,software;
+        File opened;
         long inode=-1,lastFrameNs,reportAt;
         int frames;
         float requestedRate=-1;
@@ -95,9 +96,12 @@ public class Live extends WallpaperService {
                 String action=intent.getAction();
                 handler.post(()->{
                     if(Intent.ACTION_USER_UNLOCKED.equals(action)){
-                        release();
-                        screenOff=false;
-                        reschedule();
+                        // Unlock changes storage availability, not the active animation.
+                        lastPoll=-100;
+                        if(power.isInteractive() && screenOff)wake();
+                        // A running boot scene already polls Keyguard. Do not interrupt its clock.
+                        if(scene==null)reschedule();
+                        android.util.Log.i("HyperCanvas","user unlocked, retained="+(scene!=null));
                     }else if(!power.isInteractive())beginSleep();
                     else wake();
                 });
@@ -135,7 +139,9 @@ public class Live extends WallpaperService {
                 if(!ready || (!visible && isPreview()))release();
                 if(ready && visible && scene!=null){
                     try{
-                        if(inode!=android.system.Os.stat(BootScene.active(Live.this).getPath()).st_ino)release();
+                        // Import removes boot.zip before replacing current.zip. Keep the loaded
+                        // boot textures until the actual file changes, even across first unlock.
+                        if(inode!=android.system.Os.stat(opened.getPath()).st_ino)release();
                     }catch(android.system.ErrnoException missing){release();}
                 }
                 reschedule();
@@ -165,6 +171,7 @@ public class Live extends WallpaperService {
                     File file=BootScene.active(Live.this);
                     inode=android.system.Os.stat(file.getPath()).st_ino;
                     scene=new Renderer(file);
+                    opened=file;
                     epoch=now;
                 }
 

@@ -1,12 +1,26 @@
-# HyperCanvas 0.2.13-test
+# HyperCanvas
 
-本实验分支基于 0.2.8，并非 0.2.12 源码的延续。未移植该测试包的缩略图同步、三态预览等功能。构建测试包使用 `./gradlew -Ptestbed :app:assembleDebug`，与旧版同包名，签名不同无法原地升级。
+把 Nugget 的 `.tendies` 壁纸带到 Android。导入一次，图层就能在息屏、锁屏和桌面之间连续移动。壁纸在设备上解析和绘制，无需联网。
 
-主应用尝试在非交互时用 540 ms 过渡到原始 Sleep 属性。使用 Bridge 0.2.1 的 SystemUI 支持，旧版转场适配器不会在 versionCode 17 生效。首次解锁前显示需在应用中单独允许复制当前包到设备加密存储。未启用时首次解锁前没有可用的当前场景。导入新包需重新授权。真机启动及 AOD 视觉效果待验证。
+<p align="center">
+  <a href="https://github.com/chris477966/HyperCanvas/blob/main/docs/media/emoji-demo.mp4"><img src="docs/media/emoji-preview.gif" width="240" alt="REDMI K90 实机演示，Emoji 从桌面两侧聚拢到黄色息屏，亮屏后解锁回到两侧"></a>
+</p>
 
-[全屏 AOD 研究](docs/hyperos4-aod.md) · [Bridge](aod-bridge/README.md)
+<p align="center">
+  <b>桌面 → 全屏 AOD → 锁屏 → 桌面</b><br>
+  REDMI K90 · HyperOS 4 · Emoji<br>
+  <a href="https://github.com/chris477966/HyperCanvas/blob/main/docs/media/emoji-demo.mp4">查看原始录屏（MP4 · 6.6 秒）</a>
+</p>
 
-Android 10+ 离线动态壁纸原型。通过文件选择器导入 Nugget 的 .tendies 文件，无需 Root、LSPosed、联网或全盘存储权限。仓库只提供原创几何测试图生成代码。
+## 0.2.14 测试版
+
+- **三态转场**　带有 Sleep 状态的壁纸从桌面或锁屏进入息屏时，用约 540 ms 过渡到同一构图，随后停止主动连续绘制。唤醒时从当前姿态继续。
+- **首次解锁**　在应用中选择「首次解锁前显示当前壁纸」后，应用将当前壁纸包复制到设备加密存储，重启后输入密码前即可显示。首次解锁时复用已加载的纹理和场景。导入新包会清除旧副本，需要重新开启。
+- **Emoji 背景**　对带有 `final="false"` 的临时黑色赋值保留原底色，由系统压暗。明确指定的最终黑色仍保留。这是针对实测样本的兼容处理。
+
+普通动态壁纸支持 Android 10+，无需 Root 或 LSPosed。演示中的**全屏 AOD** 已在 REDMI K90 的 HyperOS 4 上验证，使用 [HyperCanvas AOD Bridge 0.2.1](aod-bridge/README.md) 和 [SuperWallpaper-Revived 1.5.0](https://github.com/benbaobaoshigemi/SuperWallpaper-Revived/releases/tag/v1.5.0)，并开启系统息屏样式「和锁屏样式一致」。其他 ROM 的支持情况待验证。[查看真机对照记录](docs/hyperos4-aod.md)
+
+本版从 0.2.8 源码继续开发，未移植另一份 0.2.12 测试包的缩略图同步和三态预览。实测包构建命令为 `./gradlew -Ptestbed :app:assembleDebug`。签名不同的同名 APK 无法原地更新。演示仅展示运行效果，仓库不附带 Emoji 壁纸包。
 
 ## 使用
 
@@ -20,7 +34,7 @@ Android 10+ 离线动态壁纸原型。通过文件选择器导入 Nugget 的 .t
 - 仅读取 ZIP 内 main.caml 及对应图片。按父路径分组，采用首个有可识别动画与图片的场景组，按 Background、Floating（及其他）、Foreground 顺序合成。支持嵌套图层、zPosition、锚点、边界裁切和相对资源路径。
 - 支持部分 CAKeyframeAnimation 和 CABasicAnimation。解析图片序列、标量位移、关键帧 CGPoint 位移、旋转、缩放、透明度、显隐和尺寸。支持 keyTimes、时长、速度、延迟、偏移、循环、反向，以及近似缓动。未实现完整 Core Animation 语义。
 - 系统壁纸优先使用硬件 Canvas，应用内预览使用软件 Canvas，单渲染实例按应用堆上限使用 24 或 40 MiB 纹理缓存。预览为 360×756，系统壁纸按屏幕居中裁切。系统壁纸按屏幕刷新信号绘制，连续动画目标最高 120 fps，Android 11 及以上在硬件绘制时向系统请求 120 Hz，隐藏时撤销请求，实际帧率取决于系统调度和功耗限制，应用内预览通常为 33 ms 一帧，简单序列按帧间隔降频。离开前台或壁纸不可见时暂停。
-- 支持等距色标的线性渐变，以及 Locked / Unlock 数值姿态的位置、大小、透明度插值。默认使用 Keyguard 状态，应用和系统预览每 8 秒演示一次。实际壁纸忽略旧版循环选项。熄屏时保留最后绘制的姿态，亮屏可见时检查 Keyguard，从该姿态平滑过渡。若壁纸引擎或绘制表面被系统销毁，重建时直接采用当前状态。请同时应用到锁屏与桌面。支持目标为 Locked 或 Unlock 的透明度 CASpringAnimation，按质量、阻尼、刚度近似计算，进度限制在 0–1。仅处理初速度为零、时长不超过 1.2 秒的弹簧，不处理延迟与速度修饰。其他属性沿用 900 ms 平滑插值。忽略脚本、复杂矩阵、粒子、滤镜及系统私有组件。未接管 AOD。识别出轨道并不保证视觉还原，部分不支持的资源会被跳过，损坏的后续帧可能中断播放。
+- 支持等距色标的线性渐变，以及 Locked / Unlock 数值姿态的位置、大小、透明度插值。默认使用 Keyguard 状态，应用和系统预览每 8 秒演示一次。实际壁纸忽略旧版循环选项。带有 Sleep 状态时进入息屏构图，亮屏可见时检查 Keyguard，从当前姿态平滑过渡。若壁纸引擎或绘制表面被系统销毁，重建时直接采用当前状态。请同时应用到锁屏与桌面。支持目标为 Locked 或 Unlock 的透明度 CASpringAnimation，按质量、阻尼、刚度近似计算，进度限制在 0–1。仅处理初速度为零、时长不超过 1.2 秒的弹簧，不处理延迟与速度修饰。其他属性沿用 900 ms 平滑插值。忽略脚本、复杂矩阵、粒子、滤镜及系统私有组件。未接管 AOD。识别出轨道并不保证视觉还原，部分不支持的资源会被跳过，损坏的后续帧可能中断播放。
 - 包大小上限 128 MiB，单张编码图片 64 MiB，长边最多 8192 像素，流式读取并按约 300 万像素预算降采样（堆上限至少 256 MiB 时为 600 万），最多 6000 个 ZIP 条目，每组最多 512 个图层。导入只渲染首帧做初筛。
 
 ## 构建及测试
