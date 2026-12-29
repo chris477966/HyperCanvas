@@ -1,5 +1,12 @@
 pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
-dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+dependencyResolutionManagement { repositories {
+    google()
+    mavenCentral()
+    exclusiveContent {
+        forRepository { maven { url = uri("https://api.xposed.info/") } }
+        filter { includeModule("de.robv.android.xposed", "api") }
+    }
+} }
 rootProject.name='HyperCanvas'
 include ':app'
 if (providers.gradleProperty('aodBridge').isPresent()) include ':aod-bridge'

@@ -1,3 +1,5 @@
+> 从 0.3.2-aod 起主应用内置共享的 SystemUI 入口。以下独立构建仅供旧版使用，请勿同时启用两个模块。
+
 # HyperCanvas AOD Bridge 0.2.1-test
 
 HyperOS 4 / REDMI K90 实验模块。与主应用分开构建和安装。当前主应用 0.2.14 已原生处理 Sleep，只需要 Bridge 的系统界面作用域。下文 0.2.12 testbed（versionCode 16）为旧版样本。未包含 APK、用户壁纸、密钥、设备日志或 OEM 代码。

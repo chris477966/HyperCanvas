@@ -69,7 +69,7 @@ public class Check {
                 }
                 if(file.getName().equals("HarmonyOSEmoji.tendies")){
                     Scene.Layer backdrop=s.roots.get(0).children.get(0);
-                    check(backdrop.background[0]==.9083f && backdrop.sleepColor[0]==0);
+                    check(backdrop.background[0]==.9083f && backdrop.sleepColor==null);
                     Scene.Layer group=s.roots.get(1).children.get(0);
                     check(group.children.size()==6);
                     int left=0,right=0;

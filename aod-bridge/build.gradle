@@ -12,3 +12,5 @@ android {
 def api = System.getenv('XPOSED_API_JAR')
 if (!api || !file(api).isFile()) throw new GradleException('Set XPOSED_API_JAR to the Xposed API 82 jar')
 dependencies { compileOnly files(api) }
+
+android.sourceSets.main.java.srcDir 'src/shared/java'

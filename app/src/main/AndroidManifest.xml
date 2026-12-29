@@ -4,6 +4,10 @@
   <intent><action android:name="android.service.wallpaper.WallpaperService"/></intent>
  </queries>
  <application android:label="HyperCanvas" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar">
+  <meta-data android:name="xposedmodule" android:value="true"/>
+  <meta-data android:name="xposedminversion" android:value="82"/>
+  <meta-data android:name="xposeddescription" android:value="HyperOS 全屏息屏兼容。仅勾选系统界面，请先停用独立 AOD Bridge。"/>
+  <meta-data android:name="xposedscope" android:resource="@array/hc_aod_scope"/>
   <activity android:enableOnBackInvokedCallback="false" android:name=".MainActivity" android:exported="true">
    <intent-filter>
     <action android:name="android.intent.action.MAIN"/>

@@ -12,6 +12,16 @@
   <a href="https://github.com/chris477966/HyperCanvas/blob/main/docs/media/emoji-demo.mp4">查看原始录屏（MP4 · 6.6 秒）</a>
 </p>
 
+## 0.3.2-aod 内置 LSPosed 模块（测试）
+
+基于 0.3.1，主 APK 包含 AOD Bridge。普通壁纸功能无需启用模块。全屏息屏仍依赖兼容的 HyperOS、设备全屏息屏支持及可用的 LSPosed 环境。上方演示来自之前的独立模块环境。
+
+1. 已安装独立 HyperCanvas AOD Bridge 的用户先在 LSPosed 中停用旧模块，避免重复加载。保留设备原有的全屏息屏支持配置。
+2. 安装新版 HyperCanvas，在 LSPosed 中启用 HyperCanvas，仅勾选「系统界面」（com.android.systemui），重启手机。
+3. 使用默认锁屏主题，把 HyperCanvas 应用到锁屏与桌面，在系统设置中开启全屏息屏。若系统界面异常，停用内置模块并重启。
+
+内置模块仅在 Android 14 及以上尝试适配。Sleep 由主应用原生处理。构建默认从 api.xposed.info 获取 API 82 编译桩，也可设置 XPOSED_API_JAR 使用本地文件。可运行 `sh tests/check-aod-apk.sh app/build/outputs/apk/debug/app-debug.apk` 检查打包结果。
+
 ## 0.2.14 测试版
 
 - **三态转场**　带有 Sleep 状态的壁纸从桌面或锁屏进入息屏时，用约 540 ms 过渡到同一构图，随后停止主动连续绘制。唤醒时从当前姿态继续。
