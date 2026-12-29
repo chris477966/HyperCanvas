@@ -1,5 +1,7 @@
 # HyperCanvas 0.2.8
 
+[HyperOS 4 全屏 AOD 真机对照与后续研究](docs/hyperos4-aod.md) · 仓库源码为 0.2.8。0.2.12 是另一台机器构建的测试样本，尚未合入源码。
+
 Android 10+ 离线动态壁纸原型。通过文件选择器导入 Nugget 的 .tendies 文件，无需 Root、LSPosed、联网或全盘存储权限。仓库只提供原创几何测试图生成代码。
 
 ## 使用
