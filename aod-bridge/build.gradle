@@ -1,0 +1,14 @@
+plugins { id 'com.android.application' version '8.6.1' }
+android {
+    namespace 'io.github.chris477966.hypercanvas.aod'
+    compileSdk 35
+    defaultConfig {
+        minSdk 34
+        targetSdk 35
+        versionCode 3
+        versionName '0.2.1-test'
+    }
+}
+def api = System.getenv('XPOSED_API_JAR')
+if (!api || !file(api).isFile()) throw new GradleException('Set XPOSED_API_JAR to the Xposed API 82 jar')
+dependencies { compileOnly files(api) }

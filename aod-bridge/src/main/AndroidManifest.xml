@@ -1,0 +1,8 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:label="HyperCanvas AOD Bridge" android:allowBackup="false">
+        <meta-data android:name="xposedmodule" android:value="true"/>
+        <meta-data android:name="xposedminversion" android:value="82"/>
+        <meta-data android:name="xposeddescription" android:value="全屏息屏兼容及 HyperCanvas 0.2.12 测试版 Sleep 图层转场"/>
+        <meta-data android:name="xposedscope" android:resource="@array/scope"/>
+    </application>
+</manifest>
