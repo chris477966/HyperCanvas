@@ -180,6 +180,13 @@ final class Scene implements Closeable {
             if(props.containsKey("id"))byId.put(props.get("id"),this);
             for(Layer c:children)c.index(byId);
         }
+        float blended(String key,float fallback,long ms,float phase,float amount){
+            if(amount<=0)return pose(key,fallback,ms,phase);
+            float end=pose(key,fallback,ms,-1);
+            if(amount>=1)return end;
+            float start=pose(key,fallback,ms,phase);
+            return start+(end-start)*amount;
+        }
         float pose(String key,float fallback,long ms,float phase){
             float base=at(key,fallback,ms);
             float a=lock.getOrDefault(key,base), b=home.getOrDefault(key,a);

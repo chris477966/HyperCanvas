@@ -18,7 +18,9 @@ public class Live extends WallpaperService {
         Renderer scene;
         long epoch;
         long lastPoll,changeAt;
-        float from,target;
+        float from,target,fromSleep;
+        long sleepStart=-1, frozenAt=-1;
+        boolean settled;
         boolean initialized,screenOff,wakePending,software;
         long inode=-1,lastFrameNs,reportAt;
         int frames;
@@ -45,7 +47,7 @@ public class Live extends WallpaperService {
         }
         final android.app.KeyguardManager keyguard=getSystemService(android.app.KeyguardManager.class);
         void syncPose(long now){
-            if(!scene.scene.hasUnlock)return;
+            if(!scene.scene.hasUnlock&&!scene.scene.hasSleep)return;
             if(isPreview()){
                 scene.phase=scene.scene.previewAt(now-epoch);
                 initialized=false;
@@ -58,7 +60,7 @@ public class Live extends WallpaperService {
                     from=target=next;initialized=true;
                     for(Scene.Layer l:scene.scene.fades)l.alphaFrom=next;
                 }else if(wakePending||next!=target){
-                    from=scene.phase;target=next;changeAt=now;
+                    from=scene.phase;fromSleep=scene.sleep;target=next;changeAt=now;
                     if((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)
                         android.util.Log.d("HyperCanvas","transition "+from+" -> "+next);
                     for(Scene.Layer l:scene.scene.fades)l.alphaFrom=l.alphaPhase;
@@ -66,18 +68,38 @@ public class Live extends WallpaperService {
             }
             wakePending=false;
             for(Scene.Layer l:scene.scene.fades)l.fade(target==1,now-changeAt,l.alphaFrom);
-            scene.phase=from+(target-from)*Scene.ease((now-changeAt)/900f);
+            float t=Scene.ease((now-changeAt)/900f);
+            scene.phase=from+(target-from)*t;
+            scene.sleep=fromSleep*(1-t);
         }
-        // Freeze the last posted pose. Start the reverse transition on the
-        // first visible wake frame, never against elapsed time spent asleep.
+        void beginSleep(){
+            if(isPreview()||!ready||screenOff)return;
+            screenOff=true;
+            wakePending=true;
+            reschedule();
+            sleepStart=SystemClock.uptimeMillis();
+            settled=false;
+            run();
+        }
+        void wake(){
+            if(frozenAt>=0)epoch+=SystemClock.uptimeMillis()-frozenAt;
+            frozenAt=-1;
+            sleepStart=-1;
+            settled=false;
+            screenOff=false;
+            lastPoll=-100;
+            reschedule();
+        }
         final BroadcastReceiver screen=new BroadcastReceiver(){
             public void onReceive(Context context,Intent intent){
                 String action=intent.getAction();
                 handler.post(()->{
-                    lastPoll=-100;
-                    screenOff=Intent.ACTION_SCREEN_OFF.equals(action);
-                    if(screenOff)wakePending=true;
-                    reschedule();
+                    if(Intent.ACTION_USER_UNLOCKED.equals(action)){
+                        release();
+                        screenOff=false;
+                        reschedule();
+                    }else if(!power.isInteractive())beginSleep();
+                    else wake();
                 });
             }
         };
@@ -91,13 +113,18 @@ public class Live extends WallpaperService {
             IntentFilter filter=new IntentFilter(Intent.ACTION_SCREEN_OFF);
             filter.addAction(Intent.ACTION_SCREEN_ON);
             filter.addAction(Intent.ACTION_USER_PRESENT);
+            filter.addAction(Intent.ACTION_USER_UNLOCKED);
             registerReceiver(screen,filter);
         }
         void reschedule(){
             handler.removeCallbacks(this);
             clock.removeFrameCallback(tick);
             if(!ready){requestedRate=-1;return;}
-            if(!visible||screenOff){requestRate(0);return;}
+            if(!visible||screenOff){
+                requestRate(0);
+                if(screenOff&&!settled&&sleepStart>=0)handler.post(this);
+                return;
+            }
             lastPoll=-100;
             reportAt=SystemClock.uptimeMillis();
             frames=0;
@@ -108,7 +135,7 @@ public class Live extends WallpaperService {
                 if(!ready || (!visible && isPreview()))release();
                 if(ready && visible && scene!=null){
                     try{
-                        if(inode!=android.system.Os.stat(new File(getFilesDir(),"current.zip").getPath()).st_ino)release();
+                        if(inode!=android.system.Os.stat(BootScene.active(Live.this).getPath()).st_ino)release();
                     }catch(android.system.ErrnoException missing){release();}
                 }
                 reschedule();
@@ -119,7 +146,7 @@ public class Live extends WallpaperService {
         public void onSurfaceDestroyed(SurfaceHolder h){ready=false;schedule();}
         void release(){
             if(scene!=null) try{scene.close();}catch(IOException ignored){}
-            scene=null;initialized=false;
+            scene=null;initialized=false;fromSleep=0;screenOff=false;sleepStart=frozenAt=-1;settled=false;
         }
         public void onDestroy(){
             unregisterReceiver(screen);
@@ -127,18 +154,22 @@ public class Live extends WallpaperService {
             thread.quitSafely();super.onDestroy();
         }
         public void run(){
-            if(!visible || !ready || screenOff)return;
-            if(!power.isInteractive()){wakePending=true;screenOff=true;return;}
+            if(!ready||(!visible&&!screenOff))return;
+            if(screenOff){
+                if(power.isInteractive()){wake();return;}
+                if(settled||sleepStart<0)return;
+            }else if(!power.isInteractive()&&!isPreview()){beginSleep();return;}
             long now=SystemClock.uptimeMillis();
             try{
                 if(scene==null){
-                    File file=new File(getFilesDir(),"current.zip");
+                    File file=BootScene.active(Live.this);
                     inode=android.system.Os.stat(file.getPath()).st_ino;
                     scene=new Renderer(file);
                     epoch=now;
                 }
 
-                requestRate(!software && scene.scene.interval<=33?120f:0f);
+                if(screenOff && !scene.scene.hasSleep){settled=true;return;}
+                requestRate(!screenOff&&!software && scene.scene.interval<=33?120f:0f);
                 SurfaceHolder h=getSurfaceHolder();
                 Canvas c;
                 try{c=software?h.lockCanvas():h.lockHardwareCanvas();}
@@ -147,7 +178,9 @@ public class Live extends WallpaperService {
                     software=true;c=h.lockCanvas();
                 }
                 if(c!=null)try{
-                    syncPose(now);
+                    if(screenOff){
+                        scene.sleep=Math.max(scene.sleep,Scene.ease(Math.min(1f,(now-sleepStart)/540f)));
+                    }else syncPose(now);
                     scene.draw(c,now-epoch);
                     frames++;
                     if(now-reportAt>=3000){
@@ -157,6 +190,16 @@ public class Live extends WallpaperService {
                     }
                 }finally{h.unlockCanvasAndPost(c);}
                 handler.removeCallbacks(this);
+                if(screenOff){
+                    if(c!=null&&scene.sleep>=1f){
+                        settled=true;
+                        frozenAt=now;
+                        scene.phase=0;
+                        for(Scene.Layer l:scene.scene.fades)l.alphaPhase=l.alphaFrom=0;
+                        android.util.Log.i("HCSleep","native sleep settled in "+(now-sleepStart)+"ms");
+                    }else if(ready&&now-sleepStart<900)handler.postAtTime(this,now+16);
+                    return;
+                }
                 if(ready && visible){
                     if(scene.scene.interval<=33)clock.postFrameCallback(tick);
                     else handler.postAtTime(this,now+scene.scene.interval);

@@ -10,7 +10,7 @@ import java.util.concurrent.*;
 
 public class MainActivity extends Activity {
     static final ExecutorService IO=Executors.newSingleThreadExecutor();
-    Button pick,apply;
+    Button pick,apply,boot;
     TextView info;
     ImageView cover;
     File current;
@@ -113,6 +113,15 @@ public class MainActivity extends Activity {
             }
         });
         root.addView(apply);
+        boot=new Button(this);
+        boot.setOnClickListener(v->{
+            if(BootScene.copy(this).exists()) setBoot(false);
+            else new AlertDialog.Builder(this).setTitle("首次解锁前显示当前壁纸")
+                .setMessage("将当前壁纸包复制到设备加密存储，重启后无需输入密码即可展示。导入其他壁纸后自动清除副本。")
+                .setPositiveButton("允许", (d,i)->setBoot(true)).setNegativeButton("取消",null).show();
+        });
+        root.addView(boot);
+        updateBoot();
         setContentView(root);
         if(current.exists()) load(null);
     }
@@ -120,7 +129,21 @@ public class MainActivity extends Activity {
         super.onActivityResult(request,result,data);
         if(request==1 && result==RESULT_OK && data!=null && data.getData()!=null)load(data.getData());
     }
+    void updateBoot(){
+        boolean enabled=BootScene.copy(this).exists();
+        boot.setText(enabled?"关闭首次解锁前显示":"首次解锁前显示当前壁纸");
+        boot.setEnabled(enabled||loaded);
+    }
+    void setBoot(boolean enable){
+        boot.setEnabled(false);pick.setEnabled(false);
+        IO.execute(()->{
+            try{BootScene.save(this,current,enable);}
+            catch(IOException e){runOnUiThread(()->Toast.makeText(this,"无法更新开机壁纸",Toast.LENGTH_LONG).show());}
+            runOnUiThread(()->{updateBoot();pick.setEnabled(true);});
+        });
+    }
     void load(android.net.Uri uri){
+        boot.setEnabled(false);
         boolean restore=uri!=null && loaded && apply.isEnabled();
         stopPreview(); loaded=false;
         pick.setEnabled(false);apply.setEnabled(false);info.setText("正在检查资源…");
@@ -144,6 +167,7 @@ public class MainActivity extends Activity {
                 String msg=String.format("%d 图层 · %d 动画 · %d 渐变",s.layers,s.tracks,s.gradients)
                     +(s.hasUnlock?"\n仅预览循环演示。应用到锁屏和桌面后，转场跟随解锁。":"\n未识别到解锁姿态，仅播放普通动画。");
                 // Commit only after validation and renderer cleanup both succeed.
+                if(uri!=null)BootScene.save(this,current,false);
                 if(uri!=null && !tmp.renameTo(current)) throw new IOException("无法保存");
                 runOnUiThread(()->{
                     cover.setImageBitmap(image);
@@ -161,7 +185,7 @@ public class MainActivity extends Activity {
                     apply.setEnabled(restore);
                     startPreview();
                 });
-            }finally{tmp.delete();runOnUiThread(()->pick.setEnabled(true));}
+            }finally{tmp.delete();runOnUiThread(()->{pick.setEnabled(true);updateBoot();});}
         });
     }
 }

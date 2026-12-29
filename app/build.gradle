@@ -4,10 +4,10 @@ android {
     compileSdk 35
     defaultConfig {
         minSdk 29
-        if (project.hasProperty("isolatedTest")) applicationIdSuffix ".testbed"
+        if (project.hasProperty("isolatedTest") || project.hasProperty("testbed")) applicationIdSuffix ".testbed"
         targetSdk 35
-        versionCode 12
-        versionName '0.2.8'
+        versionCode 17
+        versionName '0.2.13-test'
     }
 }
 

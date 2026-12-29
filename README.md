@@ -1,6 +1,10 @@
-# HyperCanvas 0.2.8
+# HyperCanvas 0.2.13-test
 
-[HyperOS 4 全屏 AOD 真机对照与后续研究](docs/hyperos4-aod.md) · 仓库源码为 0.2.8。0.2.12 是另一台机器构建的测试样本，尚未合入源码。
+本实验分支基于 0.2.8，并非 0.2.12 源码的延续。未移植该测试包的缩略图同步、三态预览等功能。构建测试包使用 `./gradlew -Ptestbed :app:assembleDebug`，与旧版同包名，签名不同无法原地升级。
+
+主应用尝试在非交互时用 540 ms 过渡到原始 Sleep 属性。使用 Bridge 0.2.1 的 SystemUI 支持，旧版转场适配器不会在 versionCode 17 生效。首次解锁前显示需在应用中单独允许复制当前包到设备加密存储。未启用时首次解锁前没有可用的当前场景。导入新包需重新授权。真机启动及 AOD 视觉效果待验证。
+
+[全屏 AOD 研究](docs/hyperos4-aod.md) · [Bridge](aod-bridge/README.md)
 
 Android 10+ 离线动态壁纸原型。通过文件选择器导入 Nugget 的 .tendies 文件，无需 Root、LSPosed、联网或全盘存储权限。仓库只提供原创几何测试图生成代码。
 

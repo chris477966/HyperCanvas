@@ -7,7 +7,10 @@ import java.io.*;
 /** Single-threaded renderer shared by the preview and wallpaper service. */
 final class Renderer implements Closeable {
     final Scene scene;
-    float phase;
+    float phase,sleep;
+    float value(Scene.Layer layer,String key,float base,long ms,float home){
+        return layer.blended(key,base,ms,home,sleep);
+    }
     final java.util.Map<Scene.Layer,LinearGradient> gradients=new java.util.IdentityHashMap<>();
     final Matrix matrix=new Matrix();
     static int channel(float n){return Math.round(255*Math.min(1,Math.max(0,n)));}
@@ -92,19 +95,27 @@ final class Renderer implements Closeable {
         }
     }
     void layer(Canvas c,Scene.Layer l,long ms,float parent,float width,float height,boolean root,boolean bottomUp)throws IOException{
-        float alpha=parent*Math.min(1,l.pose("opacity",1,ms,phase>=0&&(l.enter!=null||l.exit!=null)?l.alphaPhase:phase));
+        float alpha=parent*Math.min(1,value(l,"opacity",1,ms,phase>=0&&(l.enter!=null||l.exit!=null)?l.alphaPhase:phase));
         if(alpha<=0||l.at("hidden",l.props.flag("hidden")?1:0,ms)>0)return;
-        float w=l.pose("bounds.size.width",l.bounds[2]>0?l.bounds[2]:width,ms,phase);
-        float h=l.pose("bounds.size.height",l.bounds[3]>0?l.bounds[3]:height,ms,phase);
+        float w=value(l,"bounds.size.width",l.bounds[2]>0?l.bounds[2]:width,ms,phase);
+        float h=value(l,"bounds.size.height",l.bounds[3]>0?l.bounds[3]:height,ms,phase);
         int save=c.save();
         float ax=l.anchor[0]*w,ay=l.anchor[1]*h;
-        c.translate(l.pose("position.x",root?ax:l.pos[0],ms,phase),l.pose("position.y",root?ay:l.pos[1],ms,phase));
-        c.rotate((float)Math.toDegrees(l.pose("transform.rotation.z",l.at("transform.rotation",0,ms),ms,phase)));
-        float scale=l.pose("transform.scale.xy",l.at("transform.scale",1,ms),ms,phase);
+        c.translate(value(l,"position.x",root?ax:l.pos[0],ms,phase),value(l,"position.y",root?ay:l.pos[1],ms,phase));
+        c.rotate((float)Math.toDegrees(value(l,"transform.rotation.z",l.at("transform.rotation",0,ms),ms,phase)));
+        float scale=value(l,"transform.scale.xy",l.at("transform.scale",1,ms),ms,phase);
         c.scale(scale*l.at("transform.scale.x",1,ms),scale*l.at("transform.scale.y",1,ms));
         c.translate(-ax,-ay);
         if(l.props.flag("masksToBounds"))c.clipRect(0,0,w,h);
-        float[] bg=phase<=-1 && l.sleepColor!=null?l.sleepColor:l.background;
+        float[] bg=l.background;
+        if(sleep>0 && l.sleepColor!=null){
+            float[] mixed=new float[4];
+            for(int i=0;i<4;i++){
+                float base=bg==null?0:bg[i];
+                mixed[i]=base+(l.sleepColor[i]-base)*sleep;
+            }
+            bg=mixed;
+        }
         if(bg!=null && w>0 && h>0){
             paint.setColor(Color.argb(channel(alpha*bg[3]),channel(bg[0]),channel(bg[1]),channel(bg[2])));
             c.drawRect(0,0,w,h,paint);
