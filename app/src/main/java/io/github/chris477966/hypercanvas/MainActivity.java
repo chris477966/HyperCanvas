@@ -17,15 +17,15 @@ public class MainActivity extends Activity {
     SharedPreferences prefs;
     File current;
     boolean loaded,resumed,monet,playing,busy;
-    int hue=43,accent,ink,muted,pane,line,base,card;
+    int hue=222,accent,ink,muted,pane,line,base,card;
     LinearLayout root,header,label,footer;
     FrameLayout safe,stage,phone,nav;
     WallPreview preview;
     TextView pick,apply,boot,info,gear,expand,play,title,name;
     TextView[] tabs=new TextView[3];
-    View pill;
+    View pill,importGap;
     final int[] icons={R.drawable.ic_moon,R.drawable.ic_lock,R.drawable.ic_home};
-    final String[] names={"熄屏","锁屏","桌面"};
+    final String[] names={"息屏","锁屏","桌面"};
     int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
     void message(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
     LinearLayout box(boolean vertical){
@@ -68,7 +68,7 @@ public class MainActivity extends Activity {
         g.setCornerRadius(dp(radius));return g;
     }
     void primary(TextView t){
-        t.setTextColor(Color.WHITE);t.setBackground(monet?shape(accent,22,0):gradient(0xff438dff,0xff1857ff,36));
+        t.setTextColor(Color.WHITE);t.setBackground(monet?shape(accent,22,0):gradient(0xff295cff,0xff1326dc,36));
         t.setElevation(monet?0:dp(4));t.setOutlineSpotShadowColor(accent);
     }
     LinearLayout.LayoutParams lp(int w,int h,float weight){
@@ -77,21 +77,21 @@ public class MainActivity extends Activity {
     void gap(LinearLayout box,int x,int y){box.addView(new Space(this),lp(x,y,0));}
     int tone(float saturation,float value){return Color.HSVToColor(new float[]{hue,saturation,value});}
     void theme(){
-        accent=monet?tone(.92f,.46f):0xff2064fa;
+        accent=monet?tone(.92f,.46f):0xff163bdf;
         base=monet?tone(.08f,1f):0xfff2f5ff;
-        pane=monet?tone(.15f,.96f):0x77ffffff;
+        pane=monet?tone(.15f,.96f):0xabffffff;
         card=monet?tone(.095f,.99f):0xbaffffff;
-        ink=monet?tone(.38f,.20f):0xff172039;
+        ink=monet?tone(.38f,.20f):0xff0c1733;
         muted=monet?tone(.36f,.42f):0xff586682;
         line=monet?0:0xbfffffff;
-        safe.setBackgroundColor(monet?base:0xffe9f1ff);
+        safe.setBackgroundColor(monet?base:0xfff6f8ff);
         if(monet)root.setBackgroundColor(base);
         else root.setBackground(new Drawable(){
             final Paint paint=new Paint();
             public void draw(Canvas c){
-                Rect b=getBounds();c.drawColor(0xffeff4ff);
-                glow(c,b,.08f,.22f,0xffc3d9ff);glow(c,b,.97f,.46f,0xffffe2ae);
-                glow(c,b,.02f,.87f,0xffd6cfff);glow(c,b,.96f,.95f,0xffdcefff);
+                Rect b=getBounds();c.drawColor(0xfff6f8ff);
+                glow(c,b,.08f,.22f,0xffd6e6ff);glow(c,b,.97f,.46f,0xffc4d7ff);
+                glow(c,b,.02f,.87f,0xffebedff);glow(c,b,.96f,.95f,0xfff9fbff);
             }
             void glow(Canvas c,Rect b,float x,float y,int color){
                 paint.setShader(new RadialGradient(b.width()*x,b.height()*y,b.width()*.94f,color,color&0xffffff,Shader.TileMode.CLAMP));
@@ -101,13 +101,19 @@ public class MainActivity extends Activity {
             public int getOpacity(){return PixelFormat.OPAQUE;}
         });
         title.setTextColor(ink);name.setTextColor(ink);info.setTextColor(muted);
-        roundIcon(gear,R.drawable.ic_gear,22,44);
-        roundIcon(expand,preview.full?R.drawable.ic_close:R.drawable.ic_expand,18,40);
+        roundIcon(gear,R.drawable.ic_gear,22,48);
+        roundIcon(expand,preview.full?R.drawable.ic_close:R.drawable.ic_expand,18,48);
         nav.setBackground(shape(pane,monet?22:36,line));
         pill.setBackground(shape(monet?tone(.46f,1):Color.WHITE,monet?18:30,0));
         pill.setElevation(monet?0:dp(2));pill.setOutlineSpotShadowColor(0xff7689b9);
-        pick.setBackground(shape(pane,monet?22:36,line));icon(pick,R.drawable.ic_plus,21,ink);
+        styleImport();
         primary(apply);play.setBackground(shape(pane,22,line));playLabel();tabs();
+    }
+    void styleImport(){
+        if(loaded){
+            pick.setElevation(0);pick.setBackground(shape(pane,monet?22:36,line));
+        }else primary(pick);
+        icon(pick,R.drawable.ic_plus,21,loaded?ink:Color.WHITE);
     }
     void playLabel(){
         play.setText(playing?"暂停":"演示");
@@ -124,7 +130,7 @@ public class MainActivity extends Activity {
     void stop(){playing=false;main.removeCallbacks(next);playLabel();}
     void toggle(){
         if(playing){stop();return;}
-        if(!loaded)return;
+        if(busy)return;
         playing=true;playLabel();select(0,true);main.postDelayed(next,2100);
     }
     void tabs(){
@@ -134,52 +140,70 @@ public class MainActivity extends Activity {
         }
     }
     void select(int i,boolean auto){
-        if(!auto)stop();
+        if(!auto){
+            stop();
+            if(resumed && preview.motion.target!=(i+3)%3)nav.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+        }
         preview.motion.target=(i+3)%3;
         preview.invalidate();tabs();
-        pill.animate().translationX(preview.motion.target*pill.getWidth()).setDuration(260)
-                .setInterpolator(new android.view.animation.OvershootInterpolator(.65f)).start();
+        if(!pill.isLaidOut())return;
+        pill.animate().translationX(preview.motion.target*pill.getWidth()).setDuration(215)
+                .setInterpolator(new android.view.animation.PathInterpolator(.22f,1f,.36f,1f)).start();
     }
     void immersive(){
         preview.full=!preview.full;
-        for(View v:new View[]{header,label,nav,footer})v.setVisibility(preview.full?View.GONE:View.VISIBLE);
-        root.setPadding(preview.full?0:dp(20),0,preview.full?0:dp(20),0);
+        for(int i=0;i<root.getChildCount();i++){
+            View child=root.getChildAt(i);
+            if(child!=stage)child.setVisibility(preview.full?View.GONE:View.VISIBLE);
+        }
+        ScreenEdges.bars(getWindow(),preview.full);
+        safe.requestApplyInsets();
         if(preview.full)stage.setBackgroundColor(Color.BLACK);else stage.setBackground(null);
         phone.setElevation(preview.full?0:dp(11));
-        roundIcon(expand,preview.full?R.drawable.ic_close:R.drawable.ic_expand,18,40);
+        roundIcon(expand,preview.full?R.drawable.ic_close:R.drawable.ic_expand,18,48);
         expand.setContentDescription(preview.full?"退出沉浸预览":"沉浸预览");
-        FrameLayout.LayoutParams pos=(FrameLayout.LayoutParams)expand.getLayoutParams();
-        pos.gravity=Gravity.END|(preview.full?Gravity.TOP:Gravity.BOTTOM);
-        pos.setMargins(0,dp(12),dp(preview.full?12:0),dp(5));expand.setLayoutParams(pos);
+        applyEdges(edges);
         stage.requestLayout();
     }
     @Override public void onBackPressed(){if(preview.full)immersive();else super.onBackPressed();}
+    Insets edges=Insets.NONE;
+    void applyEdges(Insets in){
+        edges=in;
+        boolean full=preview.full;
+        root.setPadding(full?0:in.left+dp(20),full?0:in.top+dp(8),
+                full?0:in.right+dp(20),full?0:in.bottom+dp(12));
+        FrameLayout.LayoutParams pos=(FrameLayout.LayoutParams)expand.getLayoutParams();
+        pos.gravity=Gravity.END|(full?Gravity.TOP:Gravity.BOTTOM);
+        pos.setMargins(0,full?in.top+dp(8):0,0,full?0:dp(5));
+        pos.setMarginEnd(full?dp(12)+(root.getLayoutDirection()==View.LAYOUT_DIRECTION_RTL?in.left:in.right):0);
+        expand.setLayoutParams(pos);
+    }
     void build(){
-        root=box(true);root.setPadding(dp(20),0,dp(20),0);
+        root=box(true);root.setClipChildren(false);root.setClipToPadding(false);root.setPadding(dp(20),0,dp(20),0);
         safe=new FrameLayout(this);
-        safe.setBackgroundColor(0xffe9f1ff);
+        safe.setBackgroundColor(0xfff6f8ff);
         safe.setOnApplyWindowInsetsListener((v,in)->{
-            v.setPadding(in.getSystemWindowInsetLeft(),in.getSystemWindowInsetTop(),in.getSystemWindowInsetRight(),in.getSystemWindowInsetBottom());
-            return in.consumeSystemWindowInsets();
+            applyEdges(ScreenEdges.content(in));
+            return in;
         });
         safe.addView(root,-1,-1);
         int gap=getResources().getConfiguration().screenHeightDp<720?9:16;
-        gap(root,0,gap);
-        header=box(false);root.addView(header,lp(-1,44,0));
-        ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.hc_logo);
-        header.addView(logo,lp(34,34,0));gap(header,9,0);
-        title=text("HyperCanvas",27,true);title.setLetterSpacing(-.045f);title.setGravity(Gravity.CENTER_VERTICAL);
+        header=box(false);root.addView(header,lp(-1,48,0));
+        ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.hc_paper);
+        logo.setBackground(shape(Color.WHITE,11,0));logo.setClipToOutline(true);
+        header.addView(logo,lp(38,38,0));gap(header,9,0);
+        title=text("HyperCanvas",24,true);title.setLetterSpacing(-.035f);title.setGravity(Gravity.CENTER_VERTICAL);
         header.addView(title,lp(0,-1,1));gear=button("",14,this::settings);gear.setContentDescription("设置");
-        header.addView(gear,lp(44,44,0));
-        stage=new FrameLayout(this);root.addView(stage,lp(-1,0,1));
+        header.addView(gear,lp(48,48,0));
+        stage=new FrameLayout(this);stage.setClipChildren(false);root.addView(stage,lp(-1,0,1));
         phone=new FrameLayout(this);phone.setElevation(dp(11));phone.setClipToOutline(true);
         stage.addView(phone,new FrameLayout.LayoutParams(1,1,Gravity.CENTER));
         preview=new WallPreview(this);phone.addView(preview,-1,-1);
         preview.setClipToOutline(true);
-        info=text("导入 .tendies 开始预览",14,false);info.setSingleLine(false);info.setPadding(dp(12),0,dp(12),0);
+        info=text("正在读取壁纸…",14,false);info.setSingleLine(false);info.setPadding(dp(12),0,dp(12),0);
         phone.addView(info,-1,-1);
         expand=button("",12,this::immersive);expand.setContentDescription("沉浸预览");
-        stage.addView(expand,new FrameLayout.LayoutParams(dp(40),dp(40),Gravity.BOTTOM|Gravity.END));
+        stage.addView(expand,new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.BOTTOM|Gravity.END));
         stage.addOnLayoutChangeListener((v,left,top,right,bottom,ol,ot,or,ob)->{
             boolean full=preview.full;
             int w=full?v.getWidth():Math.min(v.getWidth()-dp(82),Math.round((v.getHeight()-dp(gap*2.6f))*.462f));
@@ -195,10 +219,10 @@ public class MainActivity extends Activity {
             GradientDrawable bg=shape(0xffe5ebf9,0,0);bg.setCornerRadius(full?0:w*.115f);
             preview.setBackground(bg);
         });
-        label=box(false);label.setGravity(Gravity.CENTER);root.addView(label,lp(-1,36,0));
-        name=text("我的壁纸",18,true);name.setMaxWidth(dp(202));label.addView(name);gap(label,10,0);
+        label=box(false);label.setGravity(Gravity.CENTER);root.addView(label,lp(-1,48,0));
+        name=text("蓝调 · 示例",17,true);name.setMaxWidth(dp(Math.max(84,Math.min(202,getResources().getConfiguration().screenWidthDp-160))));label.addView(name);gap(label,10,0);
         play=button("演示",13,this::toggle);play.setPadding(dp(12),0,dp(12),0);
-        label.addView(play,lp(-2,32,0));gap(root,0,gap);
+        label.addView(play,lp(-2,48,0));gap(root,0,gap);
         nav=new FrameLayout(this);nav.setPadding(dp(5),dp(5),dp(5),dp(5));
         nav.addView(pill=new View(this),1,-1);
         LinearLayout row=box(false);nav.addView(row,-1,-1);row.setElevation(dp(3));
@@ -209,16 +233,16 @@ public class MainActivity extends Activity {
         row.addOnLayoutChangeListener((v,l,t,r,b,a,d,e,f)->{
             int w=v.getWidth()/3;
             if(w!=pill.getLayoutParams().width){
+                pill.animate().cancel();
                 pill.setLayoutParams(new FrameLayout.LayoutParams(w,-1));pill.setTranslationX(w*preview.motion.target);
             }
         });
-        root.addView(nav,lp(-1,54,0));gap(root,0,gap);
-        footer=box(false);root.addView(footer,lp(-1,54,0));
+        root.addView(nav,lp(-1,58,0));gap(root,0,gap);
+        footer=box(false);footer.setClipChildren(false);root.addView(footer,lp(-1,58,0));
         pick=button("导入",16,()->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
                 .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),1));
-        centerGroup(pick);pick.setContentDescription("导入 .tendies");footer.addView(pick,lp(0,-1,1));gap(footer,12,0);
+        centerGroup(pick);pick.setContentDescription("导入 .tendies");footer.addView(pick,lp(0,-1,1));footer.addView(importGap=new Space(this),lp(12,0,0));
         apply=button("应用壁纸",16,this::applyWallpaper);footer.addView(apply,lp(0,-1,1.6f));
-        gap(root,0,gap);
         boot=button("",15,this::bootChoice);
         theme();setContentView(safe);
     }
@@ -270,7 +294,7 @@ public class MainActivity extends Activity {
     }
     void slider(LinearLayout container,boolean rate){
         LinearLayout row=box(false);container.addView(row,lp(-1,34,0));
-        TextView key=text(rate?"转场速度":"熄屏亮度",15,false);key.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+        TextView key=text(rate?"转场速度":"息屏亮度",15,false);key.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
         row.addView(key,lp(0,-1,1));TextView val=text("",14,true);val.setTextColor(accent);row.addView(val);
         SeekBar bar=new SeekBar(this);bar.setPadding(dp(8),0,dp(8),0);
         bar.setContentDescription(key.getText());bar.setMax(rate?4:15);
@@ -295,20 +319,31 @@ public class MainActivity extends Activity {
         Window w=dialog.getWindow();w.setBackgroundDrawableResource(android.R.color.transparent);
         w.setGravity(Gravity.BOTTOM);w.setDimAmount(.25f);
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);
+        ScreenEdges.setup(w);
+        scroll.setOnApplyWindowInsetsListener((v,in)->{
+            Insets e=ScreenEdges.content(in);
+            v.setPadding(e.left,0,e.right,0);
+            scroll.getChildAt(0).setPadding(dp(20),dp(12),dp(20),dp(12)+e.bottom);
+            return in;
+        });
         dialog.setContentView(scroll);
         settingsContent(dialog,scroll);dialog.show();
         w.setLayout(-1,-2);
     }
     void settingsContent(Dialog dialog,ScrollView scroll){
         scroll.removeAllViews();
-        LinearLayout sheet=box(true);sheet.setPadding(dp(20),dp(12),dp(20),dp(22));
-        sheet.setBackground(monet?shape(base,30,0):gradient(0xfff5fbff,0xffebeafe,30));scroll.addView(sheet,-1,-2);
+        LinearLayout sheet=box(true);sheet.setPadding(dp(20),dp(12),dp(20),dp(12));
+        GradientDrawable surface=monet?shape(base,30,0):gradient(0xfff6f8ff,0xffe6edff,30);
+        float radius=dp(30);
+        surface.setCornerRadii(new float[]{radius,radius,radius,radius,0,0,0,0});
+        sheet.setBackground(surface);scroll.addView(sheet,-1,-2);
+        scroll.requestApplyInsets();
         View handle=new View(this);handle.setBackground(shape(0x44808080,6,0));
         LinearLayout.LayoutParams center=lp(38,4,0);center.gravity=Gravity.CENTER;sheet.addView(handle,center);
         LinearLayout top=box(false);sheet.addView(top,lp(-1,52,0));
         TextView heading=text("设置",22,true);heading.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
         top.addView(heading,lp(0,-1,1));
-        TextView close=button("",14,dialog::dismiss);close.setContentDescription("关闭");roundIcon(close,R.drawable.ic_close,18,36);top.addView(close,lp(36,36,0));
+        TextView close=button("",14,dialog::dismiss);close.setContentDescription("关闭");roundIcon(close,R.drawable.ic_close,18,48);top.addView(close,lp(48,48,0));
         heading(sheet,"界面风格");
         LinearLayout choices=box(false);sheet.addView(choices,lp(-1,115,0));
         for(int i=0;i<2;i++){
@@ -317,16 +352,16 @@ public class MainActivity extends Activity {
             LinearLayout tile=box(true);tile.setPadding(dp(8),dp(8),dp(8),0);
             tile.setBackground(shape(card,20,warm==monet?accent:0));tile.setSelected(warm==monet);
             LinearLayout sample=box(false);sample.setGravity(Gravity.CENTER);
-            sample.setBackground(warm?shape(tone(.34f,1),14,0):gradient(0xff73b9ff,0xffeecaff,14));
+            sample.setBackground(warm?shape(tone(.34f,1),14,0):gradient(0xff619dff,0xffddeaff,14));
             LinearLayout chip=box(false);chip.setGravity(Gravity.CENTER);
-            chip.setBackground(shape(warm?tone(.48f,.93f):0x77ffffff,20,warm?0:0xbbffffff));
+            chip.setBackground(shape(warm?tone(.48f,.93f):0xabffffff,20,warm?0:0xbbffffff));
             for(int j=0;j<3;j++){
                 View dot=new View(this);dot.setBackground(shape(j==0?(warm?tone(.92f,.46f):0xff327aff):j==1?-1:0x88ffffff,20,0));
                 if(j>0)gap(chip,10,0);chip.addView(dot,lp(20,20,0));
             }
             sample.addView(chip,lp(102,36,0));tile.addView(sample,lp(-1,70,0));
             TextView txt=text(warm?"莫奈原生":"液态玻璃",14,true);if(warm==monet)txt.setTextColor(accent);
-            tile.addView(txt,lp(-1,36,0));choices.addView(tile,lp(0,-1,1));
+            tile.addView(txt,lp(-1,48,0));choices.addView(tile,lp(0,-1,1));
             tile.setOnClickListener(v->{
                 monet=warm;prefs.edit().putBoolean("monet",warm).apply();theme();
                 settingsContent(dialog,scroll);
@@ -340,7 +375,7 @@ public class MainActivity extends Activity {
         toggle.setThumbTintList(ColorStateList.valueOf(Color.WHITE));
         toggle.setTrackTintList(new ColorStateList(new int[][]{{android.R.attr.state_checked},{}},new int[]{accent,0xffbdc0c7}));
         toggle.setOnCheckedChangeListener((v,on)->{preview.controls=on;preview.invalidate();prefs.edit().putBoolean("controls",on).apply();});
-        group.addView(toggle,lp(-1,44,0));
+        group.addView(toggle,lp(-1,48,0));
         heading(sheet,"壁纸服务");
         if(boot.getParent()!=null)((ViewGroup)boot.getParent()).removeView(boot);
         boot.setTextColor(ink);boot.setBackground(shape(card,19,0));updateBoot();sheet.addView(boot,lp(-1,49,0));
@@ -349,8 +384,7 @@ public class MainActivity extends Activity {
     }
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
-        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
-        getWindow().setStatusBarColor(0xffe9f1ff);getWindow().setNavigationBarColor(0xffe9f1ff);
+        ScreenEdges.setup(getWindow());
         current=new File(getFilesDir(),"current.zip");prefs=getSharedPreferences("ui",0);
         monet=prefs.getBoolean("monet",false);
         build();
@@ -365,7 +399,7 @@ public class MainActivity extends Activity {
         state.putInt("pose",preview.motion.target);
         super.onSaveInstanceState(state);
     }
-    @Override protected void onResume(){super.onResume();resumed=true;preview.last=0;preview.running=loaded;preview.invalidate();}
+    @Override protected void onResume(){super.onResume();resumed=true;preview.last=0;preview.running=true;preview.invalidate();}
     @Override protected void onPause(){resumed=false;stop();preview.running=false;preview.removeCallbacks(preview.clockTick);super.onPause();}
     @Override protected void onDestroy(){
         main.removeCallbacksAndMessages(null);
@@ -391,9 +425,16 @@ public class MainActivity extends Activity {
         if(loaded && (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)
             android.util.Log.d("HCApply","shared or both active="+usingHyperCanvas());
         pick.setEnabled(!busy);apply.setEnabled(loaded&&!busy);apply.setAlpha(apply.isEnabled()?1:.45f);
-        play.setEnabled(loaded);play.setAlpha(loaded?1:.4f);
-        info.setVisibility(loaded?View.GONE:View.VISIBLE);
-        preview.running=resumed&&loaded;preview.invalidate();updateBoot();
+        play.setEnabled(!busy);
+        play.setAlpha(busy?.5f:1f);
+        apply.setVisibility(loaded?View.VISIBLE:View.GONE);
+        importGap.setVisibility(apply.getVisibility());
+        pick.setText(loaded?"导入":"导入 .tendies 壁纸");
+        styleImport();
+        pick.setAlpha(busy?.55f:1f);
+        info.setVisibility(!loaded && busy?View.VISIBLE:View.GONE);
+        info.setBackgroundColor(0x99091636);info.setTextColor(Color.WHITE);
+        preview.running=resumed;preview.invalidate();updateBoot();
     }
     void setBoot(boolean enable){
         busy=true;refresh();
