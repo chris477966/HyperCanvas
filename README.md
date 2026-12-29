@@ -1,54 +1,72 @@
 # HyperCanvas
 
-把 Nugget 的 `.tendies` 壁纸带到 Android。导入一次，图层就能在息屏、锁屏和桌面之间连续移动。壁纸在设备上解析和绘制，无需联网。
+HyperCanvas 是一款 Android 动态壁纸应用。你可以让同一张壁纸在锁屏和桌面呈现不同的画面。解锁时，画面中的元素会随着动画移动，为桌面图标留出空间。具体效果取决于壁纸的设计。
+
+**[下载 HyperCanvas 安卓安装包（APK）](https://github.com/chris477966/HyperCanvas/releases/download/v1.0.0/HyperCanvas-1.0.0-release.apk)**　·　[查看发布页](https://github.com/chris477966/HyperCanvas/releases/latest)
+
+支持 Android 10 及以上。使用锁屏和桌面动态壁纸无需获取手机的 Root 权限。壁纸在手机上处理，导入后可离线使用。
 
 <p align="center">
   <a href="https://github.com/chris477966/HyperCanvas/blob/main/docs/media/emoji-demo.mp4"><img src="docs/media/emoji-preview.gif" width="240" alt="REDMI K90 实机演示，Emoji 从桌面两侧聚拢到黄色息屏，亮屏后解锁回到两侧"></a>
 </p>
 
 <p align="center">
-  <b>桌面 → 全屏 AOD → 锁屏 → 桌面</b><br>
+  <b>桌面 → 全屏息屏 → 锁屏 → 桌面</b><br>
   REDMI K90 · HyperOS 4 · Emoji<br>
-  <a href="https://github.com/chris477966/HyperCanvas/blob/main/docs/media/emoji-demo.mp4">查看原始录屏（MP4 · 6.6 秒）</a>
+  <a href="https://github.com/chris477966/HyperCanvas/blob/main/docs/media/emoji-demo.mp4">观看完整演示（MP4 · 6.6 秒）</a>
 </p>
 
-## HyperCanvas 1.0
+## 第一次使用
 
-[下载正式版 APK](https://github.com/chris477966/HyperCanvas/releases/tag/v1.0.0) · Android 10 及以上
+1. **安装并预览。** 在手机上下载安装包，打开文件并按系统提示安装。启动 HyperCanvas 后，轻点或滑动「蓝调」示例，查看息屏、锁屏和桌面效果。也可以点「演示」自动播放。
+2. **选择壁纸。** 准备一个文件名以 `.tendies` 结尾的动态壁纸包。点击「导入 .tendies 壁纸」，在手机的文件选择器中找到并选中它。下载的文件通常在「下载」文件夹里。
+3. **设为手机壁纸。** 预览满意后，点击「应用壁纸」，按系统提示选择「锁屏和桌面」。如果系统打开了动态壁纸列表，请在列表中选择 HyperCanvas。
+4. **查看解锁效果。** 按电源键关闭屏幕，再点亮屏幕并解锁，观察壁纸从锁屏切换到桌面时的变化。
 
-首次启动可用「蓝调」示例体验息屏、锁屏和桌面三种构图。轻点或滑动预览切换状态，点「演示」自动轮播。新版适配挖孔屏、全面屏手势与三键导航。
+**还没有壁纸文件？** 可以先体验内置示例，或前往 [Nugget 社区壁纸库](https://github.com/SerStars/Nugget-Wallpapers) 查找 `.tendies` 文件。内置示例仅供预览，安装包不含演示中的 Emoji 壁纸。请保留下载的原文件，方便以后切换。
 
-## 全屏息屏与 LSPosed（实验性）
+## 常见问题
 
-基于 0.3.1，主 APK 包含 AOD Bridge。普通壁纸功能无需启用模块。全屏息屏仍依赖兼容的 HyperOS、设备全屏息屏支持及可用的 LSPosed 环境。上方演示来自之前的独立模块环境。
+### 为什么关屏后看不到壁纸？
 
-1. 已安装独立 HyperCanvas AOD Bridge 的用户先在 LSPosed 中停用旧模块，避免重复加载。保留设备原有的全屏息屏支持配置。
-2. 安装新版 HyperCanvas，在 LSPosed 中启用 HyperCanvas，仅勾选「系统界面」（com.android.systemui），重启手机。
-3. 使用默认锁屏主题，把 HyperCanvas 应用到锁屏与桌面，在系统设置中开启全屏息屏。若系统界面异常，停用内置模块并重启。
+应用里的息屏预览用于展示壁纸关屏后的效果。要让手机在息屏时仍显示暗色壁纸，还需要设备支持**全屏息屏显示（AOD）**。如果手机只显示时间或屏幕完全变黑，仍可正常使用锁屏和桌面动态壁纸。
 
-内置模块仅在 Android 14 及以上尝试适配。Sleep 由主应用原生处理。构建默认从 api.xposed.info 获取 API 82 编译桩，也可设置 XPOSED_API_JAR 使用本地文件。可运行 `sh tests/check-aod-apk.sh app/build/outputs/apk/debug/app-debug.apk` 检查打包结果。
+<details>
+<summary>如何设置全屏息屏显示（可选实验功能）</summary>
 
-## 动画与启动
+此功能适用于支持全屏息屏的部分小米和 REDMI 手机。手机需要运行基于 Android 14 或更高版本的兼容 HyperOS，并已配置 LSPosed 系统模块管理工具。如果你没有使用 LSPosed，可以跳过此设置。
 
-- **三态转场**　带有 Sleep 状态的壁纸从桌面或锁屏进入息屏时，用约 540 ms 过渡到同一构图，随后停止主动连续绘制。唤醒时从当前姿态继续。
-- **首次解锁**　在应用中选择「首次解锁前显示当前壁纸」后，应用将当前壁纸包复制到设备加密存储，重启后输入密码前即可显示。首次解锁时复用已加载的纹理和场景。导入新包会清除旧副本，需要重新开启。
-- **Emoji 背景**　对带有 `final="false"` 的临时黑色赋值保留原底色，由系统压暗。明确指定的最终黑色仍保留。这是针对实测样本的兼容处理。
+1. 在手机的主题设置中使用默认锁屏样式，并将 HyperCanvas 同时设为锁屏和桌面壁纸。
+2. 打开 LSPosed，在模块列表中启用 HyperCanvas。作用范围仅选择「系统界面」，然后重启手机。
+3. 打开手机「设置」，搜索「息屏」，开启息屏显示并选择全屏样式。
 
-演示仅展示运行效果，仓库不附带 Emoji 壁纸包。
+不同机型和系统版本的选项可能不同。如果系统界面出现异常，请在 LSPosed 中停用 HyperCanvas 模块并重启手机。
 
-## 使用
+</details>
 
-1. 安装正式版 APK。导入前请自行保存原始 .tendies 文件。只使用可信来源的包。
-2. 点「导入 .tendies」。**导入成功会替换唯一的当前副本**。如果已经把 HyperCanvas 设为壁纸，下次壁纸重新可见时可能直接切换到新包。
-3. 点「应用壁纸」，按系统提示选择锁屏和桌面。已应用 HyperCanvas 时可直接更新。若系统预览无法打开，可从动态壁纸列表选择 HyperCanvas。
-4. 想恢复旧画面时重新导入旧包。蓝紫测试包和行星测试包可通过 python3 tests/demo.py 生成。
+### 如何更换壁纸？
+
+点击「导入」，选择另一个壁纸包。应用只保留当前导入的壁纸。如果 HyperCanvas 已经是手机的动态壁纸，导入后回到桌面即可查看效果。想换回原来的壁纸时，重新导入对应文件即可。
+
+### 为什么壁纸和演示里的效果不同？
+
+每个壁纸包包含的动画不同。有些壁纸只有锁屏和桌面效果，有些还为息屏设计了单独的画面。部分特效在 Android 上可能无法完整显示。
+
+### 如何让手机重启后、首次解锁前也显示壁纸？
+
+导入壁纸后，点击右上角的设置图标，选择「首次解锁前显示当前壁纸」。开启后，手机会额外保存一份在解锁前就能读取的壁纸副本。若壁纸包含私人照片，建议保持关闭。更换壁纸后需要重新开启。
+
+---
+
+<details>
+<summary>开发者资料 · 文件格式、兼容范围与构建测试</summary>
 
 ## 兼容范围
 
 - 仅读取 ZIP 内 main.caml 及对应图片。按父路径分组，采用首个有可识别动画与图片的场景组，按 Background、Floating（及其他）、Foreground 顺序合成。支持嵌套图层、zPosition、锚点、边界裁切和相对资源路径。
 - 支持部分 CAKeyframeAnimation 和 CABasicAnimation。解析图片序列、标量位移、关键帧 CGPoint 位移、旋转、缩放、透明度、显隐和尺寸。支持 keyTimes、时长、速度、延迟、偏移、循环、反向，以及近似缓动。未实现完整 Core Animation 语义。
 - 系统壁纸优先使用硬件 Canvas，单渲染实例按应用堆上限使用 24 或 40 MiB 纹理缓存。导入检查使用 360×756 的首帧，系统壁纸按屏幕居中裁切。系统壁纸按屏幕刷新信号绘制，连续动画目标最高 120 fps，Android 11 及以上在硬件绘制时向系统请求 120 Hz，隐藏时撤销请求，实际帧率取决于系统调度和功耗限制，应用内预览通常为 33 ms 一帧，简单序列按帧间隔降频。离开前台或壁纸不可见时暂停。
-- 支持等距色标的线性渐变，以及 Locked / Unlock 数值姿态的位置、大小、透明度插值。默认使用 Keyguard 状态，系统预览每 8 秒演示一次。实际壁纸忽略旧版循环选项。带有 Sleep 状态时进入息屏构图，亮屏可见时检查 Keyguard，从当前姿态平滑过渡。若壁纸引擎或绘制表面被系统销毁，重建时直接采用当前状态。请同时应用到锁屏与桌面。支持目标为 Locked 或 Unlock 的透明度 CASpringAnimation，按质量、阻尼、刚度近似计算，进度限制在 0–1。仅处理初速度为零、时长不超过 1.2 秒的弹簧，不处理延迟与速度修饰。其他属性沿用 900 ms 平滑插值。忽略脚本、复杂矩阵、粒子、滤镜及系统私有组件。未接管 AOD。识别出轨道并不保证视觉还原，部分不支持的资源会被跳过，损坏的后续帧可能中断播放。
+- 支持等距色标的线性渐变，以及 Locked / Unlock 数值姿态的位置、大小、透明度插值。默认使用 Keyguard 状态，系统预览每 8 秒演示一次。实际壁纸忽略旧版循环选项。带有 Sleep 状态时进入息屏构图，亮屏可见时检查 Keyguard，从当前姿态平滑过渡。若壁纸引擎或绘制表面被系统销毁，重建时直接采用当前状态。请同时应用到锁屏与桌面。支持目标为 Locked 或 Unlock 的透明度 CASpringAnimation，按质量、阻尼、刚度近似计算，进度限制在 0–1。仅处理初速度为零、时长不超过 1.2 秒的弹簧，不处理延迟与速度修饰。其他属性沿用 900 ms 平滑插值。忽略脚本、复杂矩阵、粒子、滤镜及系统私有组件。全屏息屏兼容功能由可选模块提供。识别出轨道并不保证视觉还原，部分不支持的资源会被跳过，损坏的后续帧可能中断播放。
 - 包大小上限 128 MiB，单张编码图片 64 MiB，长边最多 8192 像素，流式读取并按约 300 万像素预算降采样（堆上限至少 256 MiB 时为 600 万），最多 6000 个 ZIP 条目，每组最多 512 个图层。导入只渲染首帧做初筛。
 
 ## 构建及测试
@@ -66,3 +84,7 @@ ANDROID_SERIAL=emulator-5584 sh tests/android.sh demo.tendies orbit.tendies
 tests/android.sh 使用独立的 .testbed 包和 instrumentation，遍历其私有 files 目录下所有样本。复测前清理模拟器测试应用以免混入上轮文件。普通包不包含测试入口。RenderBench 解码所选资源并将 5 个时间点的画面分别与首帧比较，changed 是像素有变化的次数。测试不对画面内容打分。
 
 格式参考 [Nugget](https://github.com/leminlimez/Nugget) 和 [社区样本库](https://github.com/SerStars/Nugget-Wallpapers)。
+
+构建时默认从 api.xposed.info 获取 API 82 编译桩，也可设置 `XPOSED_API_JAR` 使用本地文件。运行 `sh tests/check-aod-apk.sh app/build/outputs/apk/debug/app-debug.apk` 检查模块打包结果。
+
+</details>
