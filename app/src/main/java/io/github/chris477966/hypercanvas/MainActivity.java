@@ -229,13 +229,41 @@ public class MainActivity extends Activity {
             .setMessage("将当前壁纸包复制到设备加密存储，重启后输入密码前即可显示。导入其他壁纸会移除这份副本。")
             .setPositiveButton("允许",(d,i)->setBoot(true)).setNegativeButton("取消",null).show();
     }
+    private static final int CHANGE_WALLPAPER=41;
+    private boolean usingHyperCanvas(){
+        try{
+            WallpaperManager wm=getSystemService(WallpaperManager.class);
+            ComponentName ours=new ComponentName(this,Live.class);
+            WallpaperInfo home=wm.getWallpaperInfo();
+            if(home==null||!ours.equals(home.getComponent()))return false;
+            if(wm.getWallpaperId(WallpaperManager.FLAG_LOCK)<0)return true;
+            if(Build.VERSION.SDK_INT<34)return false;
+            WallpaperInfo lock=wm.getWallpaperInfo(WallpaperManager.FLAG_LOCK);
+            return lock!=null&&ours.equals(lock.getComponent());
+        }catch(RuntimeException unavailable){return false;}
+    }
+    private void showApplied(){
+        // Live checks the package inode when the wallpaper becomes visible again.
+        message("HyperCanvas 已应用到桌面和锁屏");
+        moveTaskToBack(true);
+    }
     void applyWallpaper(){
-        try{startActivity(new Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER));}
-        catch(ActivityNotFoundException|SecurityException e){
-            try{startActivity(new Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
-                    .putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,new ComponentName(this,Live.class)));}
-            catch(ActivityNotFoundException|SecurityException missing){message("请在系统主题设置中选择 HyperCanvas");}
-        }
+        if(usingHyperCanvas()){showApplied();return;}
+        Intent direct=new Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
+                .putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,new ComponentName(this,Live.class));
+        try{startActivityForResult(direct,CHANGE_WALLPAPER);}
+        catch(ActivityNotFoundException|SecurityException e){offerPicker();}
+    }
+    private void offerPicker(){
+        if(isFinishing()||isDestroyed())return;
+        new AlertDialog.Builder(this,android.R.style.Theme_Material_Light_Dialog_Alert)
+            .setTitle("设置动态壁纸")
+            .setMessage("系统未完成直接应用。可以打开系统列表，选择 HyperCanvas 并应用到桌面和锁屏。")
+            .setNegativeButton("取消",null)
+            .setPositiveButton("打开系统列表",(dialog,which)->{
+                try{startActivity(new Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER));}
+                catch(ActivityNotFoundException|SecurityException missing){message("请在系统主题设置中选择 HyperCanvas");}
+            }).show();
     }
     void heading(LinearLayout sheet,String s){
         TextView t=text(s,13,true);t.setTextColor(muted);t.setGravity(Gravity.START);t.setPadding(dp(6),dp(18),0,dp(8));sheet.addView(t,lp(-1,-2,0));
@@ -346,6 +374,11 @@ public class MainActivity extends Activity {
     void dispose(Renderer r){if(r!=null)IO.execute(()->{try{r.close();}catch(IOException ignored){}});}
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
+        if(request==CHANGE_WALLPAPER){
+            if(usingHyperCanvas())showApplied();
+            else if(result!=RESULT_OK)offerPicker();
+            return;
+        }
         if(request==1&&result==RESULT_OK&&data!=null&&data.getData()!=null)load(data.getData());
     }
     void updateBoot(){
@@ -355,6 +388,8 @@ public class MainActivity extends Activity {
     }
     void refresh(){
         loaded=preview.renderer!=null;
+        if(loaded && (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)
+            android.util.Log.d("HCApply","shared or both active="+usingHyperCanvas());
         pick.setEnabled(!busy);apply.setEnabled(loaded&&!busy);apply.setAlpha(apply.isEnabled()?1:.45f);
         play.setEnabled(loaded);play.setAlpha(loaded?1:.4f);
         info.setVisibility(loaded?View.GONE:View.VISIBLE);
