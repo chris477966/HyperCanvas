@@ -72,6 +72,10 @@ final class Renderer implements Closeable {
         return b;
     }
     void draw(Canvas canvas,long ms)throws IOException{
+        draw(canvas,ms,canvas.getWidth(),canvas.getHeight());
+    }
+    // A preview View shares its parent window canvas, unlike a wallpaper Surface.
+    void draw(Canvas canvas,long ms,int width,int height)throws IOException{
         canvas.drawColor(Color.BLACK);
         for(Scene.Layer l:scene.roots){
             float w=l.bounds[2],h=l.bounds[3];
@@ -82,8 +86,8 @@ final class Renderer implements Closeable {
                 w=b.getWidth();h=b.getHeight();
             }
             int save=canvas.save();
-            float scale=Math.max(canvas.getWidth()/w,canvas.getHeight()/h);
-            canvas.translate((canvas.getWidth()-w*scale)/2,(canvas.getHeight()-h*scale)/2);
+            float scale=Math.max(width/w,height/h);
+            canvas.translate((width-w*scale)/2,(height-h*scale)/2);
             canvas.scale(scale,scale);
             boolean bottomUp=l.bottomUp();
             if(bottomUp){
