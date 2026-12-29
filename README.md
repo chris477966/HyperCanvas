@@ -18,8 +18,6 @@
 - **首次解锁**　在应用中选择「首次解锁前显示当前壁纸」后，应用将当前壁纸包复制到设备加密存储，重启后输入密码前即可显示。首次解锁时复用已加载的纹理和场景。导入新包会清除旧副本，需要重新开启。
 - **Emoji 背景**　对带有 `final="false"` 的临时黑色赋值保留原底色，由系统压暗。明确指定的最终黑色仍保留。这是针对实测样本的兼容处理。
 
-普通动态壁纸支持 Android 10+，无需 Root 或 LSPosed。演示中的**全屏 AOD** 已在 REDMI K90 的 HyperOS 4 上验证，使用 [HyperCanvas AOD Bridge 0.2.1](aod-bridge/README.md) 和 [SuperWallpaper-Revived 1.5.0](https://github.com/benbaobaoshigemi/SuperWallpaper-Revived/releases/tag/v1.5.0)，并开启系统息屏样式「和锁屏样式一致」。其他 ROM 的支持情况待验证。[查看真机对照记录](docs/hyperos4-aod.md)
-
 本版从 0.2.8 源码继续开发，未移植另一份 0.2.12 测试包的缩略图同步和三态预览。实测包构建命令为 `./gradlew -Ptestbed :app:assembleDebug`。签名不同的同名 APK 无法原地更新。演示仅展示运行效果，仓库不附带 Emoji 壁纸包。
 
 ## 使用
