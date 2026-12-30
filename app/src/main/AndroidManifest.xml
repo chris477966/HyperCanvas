@@ -3,7 +3,7 @@
  <queries>
   <intent><action android:name="android.service.wallpaper.WallpaperService"/></intent>
  </queries>
- <application android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:label="HyperCanvas" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar">
+ <application android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:label="${appLabel}" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar">
   <meta-data android:name="xposedmodule" android:value="true"/>
   <meta-data android:name="xposedminversion" android:value="82"/>
   <meta-data android:name="xposeddescription" android:value="HyperOS 全屏息屏兼容。仅勾选系统界面，请先停用独立 AOD Bridge。"/>

@@ -267,7 +267,8 @@ public class MainActivity extends Activity {
     private void showApplied(){
         // Live checks the package inode when the wallpaper becomes visible again.
         message("HyperCanvas 已应用到桌面和锁屏");
-        moveTaskToBack(true);
+        // Release the preview renderer and its working set once Live takes over.
+        finish();
     }
     void applyWallpaper(){
         if(busy||selected==null)return;
@@ -492,6 +493,7 @@ public class MainActivity extends Activity {
                     }
                 }
                 r=new Renderer(uri==null?file:tmp,shelf.dark);
+                r.textures.prepare();
                 Bitmap first=r.preview(0);
                 float[] hsv=new float[3];
                 Color.colorToHSV(first.getPixel(first.getWidth()/2,first.getHeight()/16),hsv);

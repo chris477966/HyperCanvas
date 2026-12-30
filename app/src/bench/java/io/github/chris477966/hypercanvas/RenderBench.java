@@ -34,6 +34,42 @@ public class RenderBench extends Instrumentation {
             }
         }finally{runOnMainSync(a::finish);}
     }
+    // Measures frame recording, not GPU presentation. Use the device's native display size.
+    void profile(Renderer r,Bundle result)throws IOException{
+        Textures tex=r.textures;
+        android.util.DisplayMetrics dm=getTargetContext().getResources().getDisplayMetrics();
+        android.graphics.RenderNode node=new android.graphics.RenderNode("benchmark");
+        node.setPosition(0,0,dm.widthPixels,dm.heightPixels);
+        int[] samples=new int[300];
+        int startReads=tex.staticReads,peak=0;
+        long epoch=android.os.SystemClock.uptimeMillis();
+        for(int i=0;i<samples.length;i++){
+            long due=epoch+i*1000L/60;
+            android.os.SystemClock.sleep(Math.max(0,due-android.os.SystemClock.uptimeMillis()));
+            long start=System.nanoTime();
+            android.graphics.Canvas canvas=node.beginRecording();
+            try{r.draw(canvas,i*1000L/60);}finally{node.endRecording();}
+            samples[i]=(int)((System.nanoTime()-start)/1000);
+            peak=Math.max(peak,tex.still.size()+tex.frames.size());
+        }
+        node.discardDisplayList();
+        java.util.Arrays.sort(samples);
+        result.putInt("recordP95us",samples[284]);
+        result.putInt("recordMaxUs",samples[299]);
+        result.putInt("peakCacheKiB",peak/1024);
+        result.putInt("lateFrames",tex.misses);
+        result.putInt("residentReloads",tex.staticReads-startReads);
+        result.putInt("decoded",tex.decoded.get());
+        result.putInt("fullSize",tex.fullSize);
+        result.putInt("cropped",tex.cropped);
+        result.putInt("streams",tex.streams.size());
+        result.putLong("pssKiB",android.os.Debug.getPss());
+        int widest=0,largest=0;
+        for(Textures.Tile t:tex.still.snapshot().values())if(t.bitmap.getWidth()>widest){
+            widest=t.bitmap.getWidth();largest=t.bitmap.getHeight();
+        }
+        result.putString("widest",widest+"x"+largest);
+    }
     public void onStart(){
         File[] files=getTargetContext().getFilesDir().listFiles();
         if(files!=null)for(File file:files){
@@ -44,6 +80,16 @@ public class RenderBench extends Instrumentation {
                 result.putBoolean("night",night);
                 result.putBoolean("hasSleep",r.scene.hasSleep);
                 result.putBoolean("hasUnlock",r.scene.hasUnlock);
+                if(r.textures.sequence.size()>100){
+                    long started=android.os.SystemClock.uptimeMillis();
+                    r.textures.prepare();
+                    r.preview(0).recycle();
+                    result.putLong("warmMs",android.os.SystemClock.uptimeMillis()-started);
+                    profile(r,result);
+                    result.putString("sample",file.getName());
+                    sendStatus(0,result);
+                    continue;
+                }
                 int ok=0;
                 for(String path:r.scene.assets){
                     try{r.texture(path);ok++;}catch(Exception ignored){}

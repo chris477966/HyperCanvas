@@ -1,7 +1,7 @@
 package io.github.chris477966.hypercanvas;
 
 import android.graphics.*;
-import android.util.LruCache;
+
 import java.io.*;
 
 /** Single-threaded renderer shared by the preview and wallpaper service. */
@@ -36,16 +36,13 @@ final class Renderer implements Closeable {
         paint.setShader(null);
     }
     final Paint paint=new Paint(Paint.FILTER_BITMAP_FLAG|Paint.ANTI_ALIAS_FLAG);
-    final boolean highResolution=Runtime.getRuntime().maxMemory()>=256L*1024*1024;
-    final LruCache<String,Bitmap> cache=new LruCache<String,Bitmap>((highResolution?40:24)*1024*1024){
-        protected int sizeOf(String key,Bitmap b){return b.getAllocationByteCount();}
-    };
+    final Textures textures;
     static boolean night(android.content.Context c){
         return (c.getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
             ==android.content.res.Configuration.UI_MODE_NIGHT_YES;
     }
     Renderer(File file)throws Exception{this(file,false);}
-    Renderer(File file,boolean dark)throws Exception{scene=new Scene(file,dark);}
+    Renderer(File file,boolean dark)throws Exception{scene=new Scene(file,dark);textures=new Textures(scene);}
     final Paint composite=new Paint();
     int particles,remaining;
     final Path outline=new Path();
@@ -110,32 +107,8 @@ final class Renderer implements Closeable {
             }
         }
     }
-    public void close()throws IOException{cache.evictAll();scene.close();}
-
-    Bitmap texture(String path)throws IOException{
-        Bitmap b=cache.get(path);
-        if(b!=null)return b;
-        BitmapFactory.Options o=new BitmapFactory.Options();
-        o.inJustDecodeBounds=true;
-        try(InputStream in=scene.openImage(path)){
-            BitmapFactory.decodeStream(in,null,o);
-        }
-        if(o.outWidth<=0||o.outHeight<=0||Math.max(o.outWidth,o.outHeight)>8192)
-            throw new IOException("无法识别图片，或图片长边超过 8192 像素");
-        o.inJustDecodeBounds=false;
-        o.inSampleSize=1;
-        int budget=highResolution?6000000:3000000;
-        // Keep many simultaneous textures resident instead of decoding them every frame.
-        if(scene.assets.size()>12)budget=Math.min(budget,cache.maxSize()/4/scene.assets.size());
-        while((long)o.outWidth*o.outHeight/o.inSampleSize/o.inSampleSize>budget)o.inSampleSize*=2;
-        try(InputStream in=scene.openImage(path)){
-            b=BitmapFactory.decodeStream(in,null,o);
-        }
-        if(b==null)throw new IOException("图片解码失败");
-        android.util.Log.d("HyperCanvas","texture "+b.getWidth()+"x"+b.getHeight());
-        cache.put(path,b);
-        return b;
-    }
+    public void close()throws IOException{textures.close();scene.close();}
+    Bitmap texture(String path)throws IOException{return textures.get(path).bitmap;}
     Bitmap preview(long ms)throws IOException{
         Bitmap b=Bitmap.createBitmap(360,756,Bitmap.Config.ARGB_8888);
         phase=scene.previewAt(ms);
@@ -154,8 +127,8 @@ final class Renderer implements Closeable {
             if(w<=0||h<=0){
                 String path=l.imageAt(ms);
                 if(path==null)continue;
-                Bitmap b=texture(path);
-                w=b.getWidth();h=b.getHeight();
+                Textures.Tile t=textures.get(path);
+                w=t.width;h=t.height;
             }
             int save=canvas.save();
             float scale=Math.max(width/w,height/h);
@@ -226,7 +199,7 @@ final class Renderer implements Closeable {
                 c.translate(0,h);
                 c.scale(1,-1);
             }
-            c.drawBitmap(texture(src),null,new RectF(0,0,w,h),paint);
+            textures.draw(c,l,src,ms,w,h,paint);
             c.restoreToCount(imageSave);
         }
         int content=c.save();

@@ -26,7 +26,7 @@ final class WallpaperShelf {
             return new java.math.BigInteger(1,hash.digest()).toString(16);
         }catch(java.security.NoSuchAlgorithmException e){throw new AssertionError(e);}
     }
-    File cover(File f){return new File(dir,f.getName()+(dark?".v4-night.jpg":".v4-day.jpg"));}
+    File cover(File f){return new File(dir,f.getName()+(dark?".v5-night.jpg":".v5-day.jpg"));}
     String title(File f){return prefs.getString(f.getName(),"我的壁纸");}
     String activeName;
     boolean active(File f)throws IOException{

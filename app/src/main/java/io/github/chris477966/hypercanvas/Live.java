@@ -172,8 +172,9 @@ public class Live extends WallpaperService {
                     File file=BootScene.active(Live.this);
                     inode=android.system.Os.stat(file.getPath()).st_ino;
                     scene=new Renderer(file,Renderer.night(Live.this));
+                    scene.textures.prepare();
                     opened=file;
-                    epoch=now;
+                    epoch=now=SystemClock.uptimeMillis();
                 }
 
                 if(screenOff && !scene.scene.hasSleep){settled=true;return;}

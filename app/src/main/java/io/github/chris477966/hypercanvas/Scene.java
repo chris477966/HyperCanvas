@@ -206,7 +206,8 @@ final class Scene implements Closeable {
             life=Math.min(60,n.number("lifetime",0)*parent.number("lifetime",1));
             speed=n.number("velocity",0);angle=n.number("emissionLongitude",0);spread=n.number("emissionRange",0);
             ax=n.number("xAcceleration",0);ay=n.number("yAcceleration",0);
-            scale=n.number("scale",1);spin=n.number("spin",0);rotation=n.number("rotation",0);
+            float density=n.number("contentsScale",1);
+            scale=n.number("scale",1)/(density>0?density:1);spin=n.number("spin",0);rotation=n.number("rotation",0);
             float[] origin=tuple(parent.get("emitterPosition"),0,0);
             x=origin[0];y=origin[1];
         }
