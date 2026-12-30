@@ -2,7 +2,10 @@
 
 HyperCanvas 是一款 Android 动态壁纸应用。你可以让同一张壁纸在锁屏和桌面呈现不同的画面。解锁时，画面中的元素会随着动画移动，为桌面图标留出空间。具体效果取决于壁纸的设计。
 
-**[下载 HyperCanvas 安卓安装包（APK）](https://github.com/chris477966/HyperCanvas/releases/download/v1.0.0/HyperCanvas-1.0.0-release.apk)**　·　[查看发布页](https://github.com/chris477966/HyperCanvas/releases/latest)
+> [!WARNING]
+> **v1.0.0 用户无法覆盖升级。** v1.1.0 恢复使用 v0.3.1 的发布密钥，与 v1.0.0 签名不同。卸载会清除应用数据。请先确认手机或其他设备上已保留原始 .tendies 文件，再卸载 v1.0.0、安装新版、重新导入并应用壁纸。使用 LSPosed 的用户请重新检查模块启用状态与作用域。
+
+**[下载 HyperCanvas 安卓安装包（APK）](https://github.com/chris477966/HyperCanvas/releases/download/v1.1.0/HyperCanvas-1.1.0-release.apk)**　·　[查看发布页](https://github.com/chris477966/HyperCanvas/releases/latest)
 
 支持 Android 10 及以上。使用锁屏和桌面动态壁纸无需获取手机的 Root 权限。壁纸在手机上处理，导入后可离线使用。
 
