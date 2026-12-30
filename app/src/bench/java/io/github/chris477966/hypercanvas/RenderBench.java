@@ -24,12 +24,12 @@ public class RenderBench extends Instrumentation {
         MainActivity a=(MainActivity)startActivitySync(launch);
         try{
             for(File input:new File[]{demo,new File(dir,"missing.tendies")}){
-                runOnMainSync(()->a.load(android.net.Uri.fromFile(input)));
+                runOnMainSync(()->a.load(android.net.Uri.fromFile(input),null));
                 MainActivity.IO.submit(()->{}).get(15,java.util.concurrent.TimeUnit.SECONDS);
                 boolean[] ready={false};
                 runOnMainSync(()->ready[0]=a.loaded && a.apply.isEnabled() && a.preview!=null
                     && (input==demo || a.info.getText().toString().contains("导入失败")));
-                if(!ready[0] || !java.util.Arrays.equals(java.nio.file.Files.readAllBytes(current.toPath()),
+                if(!ready[0] || current.exists() || !java.util.Arrays.equals(java.nio.file.Files.readAllBytes(a.selected.toPath()),
                         java.nio.file.Files.readAllBytes(demo.toPath()))) throw new IOException("Recovery failed");
             }
         }finally{runOnMainSync(a::finish);}
@@ -38,8 +38,12 @@ public class RenderBench extends Instrumentation {
         File[] files=getTargetContext().getFilesDir().listFiles();
         if(files!=null)for(File file:files){
             if(!file.getName().endsWith(".tendies"))continue;
+            for(boolean night:new boolean[]{false,true}){
             Bundle result=new Bundle();
-            try(Renderer r=new Renderer(file)){
+            try(Renderer r=new Renderer(file,night)){
+                result.putBoolean("night",night);
+                result.putBoolean("hasSleep",r.scene.hasSleep);
+                result.putBoolean("hasUnlock",r.scene.hasUnlock);
                 int ok=0;
                 for(String path:r.scene.assets){
                     try{r.texture(path);ok++;}catch(Exception ignored){}
@@ -70,6 +74,35 @@ public class RenderBench extends Instrumentation {
                     result.putBoolean("returnsToStartPose",Scene.previewPhase(8000)==0);
                     end.recycle();
                 }
+                Bitmap still=Bitmap.createBitmap(360,756,Bitmap.Config.ARGB_8888);
+                android.graphics.Canvas c=new android.graphics.Canvas(still);
+                r.preview(0).recycle();
+                r.sleep=1;r.draw(c,0);
+                result.putBoolean("sleepChangesPixels",!first.sameAs(still));
+                r.sleep=0;r.phase=1;
+                for(Scene.Layer l:r.scene.fades)l.alphaPhase=1;
+                r.draw(c,0);
+                result.putBoolean("homeChangesPixels",!first.sameAs(still));
+                if(file.getName().equals("Cipher.tendies")&&!night){
+                    result.putBoolean("clockFilled",(first.getPixel(180,122)&0xffffff)==0);
+                    result.putBoolean("clockRounded",(first.getPixel(20,50)&0xffffff)!=0);
+                    Bitmap grid=Bitmap.createBitmap(360,756,Bitmap.Config.ARGB_8888);
+                    r.draw(new android.graphics.Canvas(grid),60000);
+                    int lines=0;
+                    boolean darker=false;
+                    for(int x=0;x<360;x++){
+                        boolean dark=android.graphics.Color.red(grid.getPixel(x,400))<175;
+                        if(dark&&!darker)lines++;
+                        darker=dark;
+                    }
+                    result.putInt("verticalLines",lines);
+                    r.draw(c,180000);
+                    result.putBoolean("cycleMatches",grid.sameAs(still));
+                    r.draw(c,181000);
+                    result.putBoolean("stillMoving",!grid.sameAs(still));
+                    grid.recycle();
+                }
+                still.recycle();
                 int changed=0;
                 for(int t:new int[]{173,537,1245,2517,4321}){
                     Bitmap next=r.preview(t);
@@ -82,6 +115,7 @@ public class RenderBench extends Instrumentation {
                 result.putString("sample",file.getName()+" skipped "+e.getMessage());
             }
             sendStatus(0,result);
+            }
         }
         Bundle result=new Bundle();
         if(checkImport)try{

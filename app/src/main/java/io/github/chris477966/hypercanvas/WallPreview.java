@@ -46,6 +46,7 @@ final class WallPreview extends View {
     }
     WallPreview(MainActivity a){
         super(a);host=a;
+        p.setTypeface(new android.widget.TextView(a).getTypeface());
         int[] ids={R.drawable.ic_finger,R.drawable.ic_torch,R.drawable.ic_camera,
             R.drawable.ic_call,R.drawable.ic_msg,R.drawable.ic_compass,R.drawable.ic_camera};
         for(int i=0;i<ids.length;i++)icons[i]=a.getDrawable(ids[i]).mutate();
@@ -79,11 +80,14 @@ final class WallPreview extends View {
             date=(1+t.get(Calendar.MONTH))+"月"+t.get(Calendar.DATE)+"日  周"+"日一二三四五六".charAt(t.get(Calendar.DAY_OF_WEEK)-1);
         }
         float lock=(1-h)*(1-.32f*a),l=clamp(1-h-a);
-        p.setTextAlign(Paint.Align.CENTER);p.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        p.setTextAlign(Paint.Align.CENTER);
         c.save();c.translate(0,-70*h);c.scale(1-.05f*a,1-.05f*a,195,380);
         p.setShadowLayer(6,0,2,Color.argb((int)(78*lock),12,22,40));
         p.setColor(Color.WHITE);p.setAlpha((int)(255*lock));p.setTextSize(17);c.drawText(date,195,87,p);
-        p.setTextSize(92);p.setLetterSpacing(-.05f);c.drawText(time,195,172,p);p.setLetterSpacing(0);
+        p.setTextSize(92);
+        float width=p.measureText(time);
+        if(width>320)p.setTextSize(92*320/width);
+        c.drawText(time,195,172,p);
         c.restore();
         p.clearShadowLayer();
         symbol(c,0,195,754,28,lock);

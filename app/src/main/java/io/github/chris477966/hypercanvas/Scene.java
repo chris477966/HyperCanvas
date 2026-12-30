@@ -18,6 +18,7 @@ final class Scene implements Closeable {
     int nodes;
     boolean hasUnlock,hasSleep;
     int gradients;
+    boolean drawable;
     // The app demonstrates the original poses. The service normally follows Keyguard.
     static float previewPhase(long ms){
         long t=ms%8000;
@@ -57,11 +58,32 @@ final class Scene implements Closeable {
         }
     }
     final List<Layer> fades=new ArrayList<>();
+    final boolean dark;
+    String variant="";
+    static String normalize(String name){
+        return name.toLowerCase(Locale.ROOT).replaceAll("[ _-]+","");
+    }
+    String poseName(String raw){
+        String name=normalize(raw);
+        for(String mode:new String[]{"light","dark"}){
+            if(name.endsWith(mode)||name.startsWith(mode)){
+                if(!variant.equals(mode))return "";
+                name=name.replace(mode,"");
+                break;
+            }
+        }
+        switch(name){
+            case "lock":case "locked":case "lockscreen":return "Locked";
+            case "home":case "unlock":case "unlocked":case "homescreen":return "Unlock";
+            case "sleep":case "aod":case "alwayson":return "Sleep";
+            default:return name;
+        }
+    }
     void bindFades(Node root,Map<String,Layer> byId){
         Node transitions=root.child("stateTransitions");
         if(transitions==null)return;
         for(Node tr:transitions.children){
-            String to=tr.attr("toState"),from=tr.attr("fromState");
+            String to=poseName(tr.attr("toState")),from=poseName(tr.attr("fromState"));
             boolean unlock=to.equals("Unlock");
             if(!unlock&&!to.equals("Locked"))continue;
             boolean exact=from.equals(unlock?"Locked":"Unlock");
@@ -91,8 +113,15 @@ final class Scene implements Closeable {
         layer.wallpaperStates=true;
         Map<String,Layer> byId=new HashMap<>();
         layer.index(byId);
+        String preferred=dark?"dark":"light";
+        variant="";
         for(Node state:states.children){
-            String name=state.attr("name");
+            String n=normalize(state.attr("name"));
+            for(String mode:new String[]{"light","dark"})
+                if((n.startsWith(mode)||n.endsWith(mode))&&(variant.isEmpty()||preferred.equals(mode)))variant=mode;
+        }
+        for(Node state:states.children){
+            String name=poseName(state.attr("name"));
             boolean home=name.equals("Unlock")||name.equals("Home");
             boolean sleep=name.equals("Sleep");
             if(!home&&!sleep&&!name.equals("Locked")&&!name.equals("Lock"))continue;
@@ -112,8 +141,10 @@ final class Scene implements Closeable {
                     hasSleep=true;
                     continue;
                 }
-                if(!Arrays.asList("position.x","position.y","bounds.size.width","bounds.size.height","opacity","transform.scale.xy","transform.rotation.z").contains(key))continue;
+                if(key.equals("transform.scale"))key="transform.scale.xy";
+                if(!Arrays.asList("hidden","borderWidth","cornerRadius","position.x","position.y","bounds.size.width","bounds.size.height","opacity","transform.scale.xy","transform.rotation.z").contains(key))continue;
                 float n=v.number("value",Float.NaN);
+                if(key.equals("hidden")&&!Float.isFinite(n))n=v.flag("value")?1:0;
                 if(!Float.isFinite(n))continue;
                 (sleep?target.sleep:home?target.home:target.lock).put(key,n);
                 if(sleep)hasSleep=true;
@@ -165,7 +196,82 @@ final class Scene implements Closeable {
             defaults[i]=scalar(parts[i],defaults[i]);
         return defaults;
     }
+    static final java.util.regex.Pattern OP=java.util.regex.Pattern.compile("([a-zA-Z0-9]+)\\s*\\(([^()]*)\\)");
+    static class Cell {
+        final String image;
+        final float rate,life,speed,angle,spread,ax,ay,scale,spin,rotation,x,y;
+        Cell(Node n,Node parent,String src){
+            image=src;
+            rate=Math.min(120,n.number("birthRate",0)*parent.number("birthRate",1));
+            life=Math.min(60,n.number("lifetime",0)*parent.number("lifetime",1));
+            speed=n.number("velocity",0);angle=n.number("emissionLongitude",0);spread=n.number("emissionRange",0);
+            ax=n.number("xAcceleration",0);ay=n.number("yAcceleration",0);
+            scale=n.number("scale",1);spin=n.number("spin",0);rotation=n.number("rotation",0);
+            float[] origin=tuple(parent.get("emitterPosition"),0,0);
+            x=origin[0];y=origin[1];
+        }
+    }
+    // Keep transform operations ordered. Each instance starts from its predecessor.
+    static class Copies {
+        final int count;
+        final float delay,alphaStep;
+        final List<float[]> steps=new ArrayList<>();
+        Copies(Node n){
+            count=Math.max(0,Math.min(512,(int)n.number("instanceCount",1)));
+            delay=n.number("instanceDelay",0);
+            alphaStep=n.number("instanceAlphaOffset",0);
+            java.util.regex.Matcher m=OP.matcher(n.attr("instanceTransform"));
+            while(m.find()&&steps.size()<32){
+                String arg=m.group(2).trim();
+                switch(m.group(1)){
+                    case "translate":case "translate3d":{
+                        float[] v=tuple(arg,0,0);
+                        steps.add(new float[]{0,v[0],v[1]});break;
+                    }
+                    case "rotate":case "rotateZ":{
+                        String angle=arg.split(",",2)[0].trim();
+                        float v=scalar(angle.replace("deg","").replace("rad",""),0);
+                        steps.add(new float[]{1,angle.endsWith("deg")?v:(float)Math.toDegrees(v)});break;
+                    }
+                    case "scale":case "scale3d":{
+                        float[] v=tuple(arg,1,Float.NaN);
+                        steps.add(new float[]{2,v[0],Float.isNaN(v[1])?v[0]:v[1]});break;
+                    }
+                }
+            }
+        }
+    }
     static class Layer {
+        final Copies copies;
+        final float[] border;
+        boolean invert;
+        final List<Cell> cells=new ArrayList<>();
+        String blend="";
+        boolean isolate;
+        float dx,dy;
+        void transform(Node n){
+            java.util.regex.Matcher m=OP.matcher(n.attr("transform"));
+            while(m.find()){
+                String args=m.group(2).trim();
+                switch(m.group(1)){
+                    case "scale":case "scale3d":
+                        float[] scale=tuple(args,1,Float.NaN);
+                        float sy=Float.isNaN(scale[1])?scale[0]:scale[1];
+                        if(scale[0]==sy)n.put("transform.scale",Float.toString(scale[0]));
+                        else{
+                            n.put("transform.scale.x",Float.toString(scale[0]));
+                            n.put("transform.scale.y",Float.toString(sy));
+                        }
+                        break;
+                    case "rotate":case "rotateZ":
+                        float r=scalar(args.replace("deg","").replace("rad",""),0);
+                        n.put("transform.rotation.z",Float.toString(args.endsWith("deg")?(float)Math.toRadians(r):r));
+                        break;
+                    case "translate":case "translate3d":
+                        float[] t=tuple(args,0,0);dx=t[0];dy=t[1];break;
+                }
+            }
+        }
         final Node props;
         final List<Layer> children=new ArrayList<>();
         final List<Track> animations=new ArrayList<>();
@@ -210,7 +316,16 @@ final class Scene implements Closeable {
         }
         float[] bounds,pos,anchor,background,sleepColor;
         Layer(Node n){
-            props=n;
+            props=n;transform(n);
+            copies="CAReplicatorLayer".equals(n.tag)?new Copies(n):null;
+            Node color=n.child("borderColor");
+            border=tuple(color==null?n.get("borderColor"):color.get("value"),0,0,0,1);
+            if(color!=null)border[3]*=color.number("opacity",1);
+            Node filters=n.child("filters");
+            if(filters!=null)for(Node f:filters.children)
+                if("colorInvert".equals(f.attr("filter"))&&!"0".equals(f.attr("enabled"))&&!"false".equals(f.attr("enabled")))invert=true;
+            Node filter=n.child("compositingFilter");
+            if(filter!=null)blend=filter.attr("filter");
             if(n.containsKey("backgroundColor"))background=tuple(n.get("backgroundColor"),0,0,0,1);
             bounds=tuple(n.get("bounds"),0,0,0,0);
             pos=tuple(n.get("position"),bounds[2]/2,bounds[3]/2);
@@ -231,7 +346,9 @@ final class Scene implements Closeable {
         }
     }
 
-    Scene(File file)throws Exception{
+    Scene(File file)throws Exception{this(file,false);}
+    Scene(File file,boolean night)throws Exception{
+        dark=night;
         zip=new ZipFile(file);
         try{
             if(zip.size()>6000)throw new IOException("文件数量超限");
@@ -261,8 +378,8 @@ final class Scene implements Closeable {
                         roots.add(root);
                     }
                 }
-                if((tracks>0||hasUnlock)&&!assets.isEmpty())return;
-                fades.clear();roots.clear();assets.clear();hasUnlock=hasSleep=false;gradients=0;tracks=layers=unsupported=0;interval=500;
+                if((tracks>0||hasUnlock||hasSleep)&&(!assets.isEmpty()||drawable))return;
+                drawable=false;fades.clear();roots.clear();assets.clear();hasUnlock=hasSleep=false;gradients=0;tracks=layers=unsupported=0;interval=500;
             }
             throw new IOException("未找到支持的图片动画，未替换原壁纸");
         }catch(Exception ex){zip.close();throw ex;}
@@ -304,7 +421,16 @@ final class Scene implements Closeable {
     Layer layer(Node n,String base)throws IOException{
         if(++layers>512)throw new IOException("图层超限");
         Layer l=new Layer(n);
+        if(l.background!=null||n.number("borderWidth",0)>0||n.tag.equals("CAGradientLayer"))drawable=true;
         l.image=asset(base,n.child("contents"));
+        Node cells=n.child("emitterCells");
+        if(cells!=null)for(Node cell:cells.children){
+            if(l.cells.size()>=8)break;
+            String src=asset(base,cell.child("contents"));
+            if(src==null)continue;
+            Cell emitter=new Cell(cell,n,src);
+            if(emitter.rate>0&&emitter.life>0){l.cells.add(emitter);interval=33;tracks++;}
+        }
         Node animations=n.child("animations");
         if(animations!=null)for(Node a:animations.children){
             if("position".equals(a.get("keyPath"))){
@@ -314,6 +440,7 @@ final class Scene implements Closeable {
         }
         Node children=n.child("sublayers");
         if(children!=null)for(Node c:children.children)if(isLayer(c))l.children.add(layer(c,base));
+        for(Layer child:l.children)if(!child.blend.isEmpty())l.isolate=true;
         l.children.sort(Comparator.comparingDouble(c->c.props.number("zPosition",0)));
         if(n.tag.equals("CAGradientLayer")){
             Node colors=n.child("colors");

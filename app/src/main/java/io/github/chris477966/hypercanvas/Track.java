@@ -35,7 +35,7 @@ final class Track {
         String type=a.getOrDefault("type",a.tag);
         if(t.duration<=0||t.duration>3600||
             !(type.equals("CAKeyframeAnimation")||type.equals("CABasicAnimation")))return null;
-        if(!Arrays.asList("contents","opacity","position.x","position.y","transform.rotation.z",
+        if(!Arrays.asList("contents","opacity","cornerRadius","borderWidth","position.x","position.y","transform.rotation.z",
             "transform.rotation","transform.scale","transform.scale.xy","transform.scale.x",
             "transform.scale.y","bounds.size.width","bounds.size.height","hidden").contains(t.key))return null;
         Node list=a.child("values");
@@ -67,15 +67,18 @@ final class Track {
         }
         return t;
     }
+    static boolean infinite(String s){
+        return "inf".equalsIgnoreCase(s)||"infinity".equalsIgnoreCase(s)||"+inf".equalsIgnoreCase(s);
+    }
     float progress(long ms){
         double age=(ms*.001-spec.number("beginTime",0))*spec.number("speed",1)+spec.number("timeOffset",0);
         if(age<0)return -1;
         boolean reverse=spec.flag("autoreverses");
         double cycle=duration*(reverse?2:1);
         String repeat=spec.attr("repeatCount");
-        double loops="inf".equalsIgnoreCase(repeat)?Double.POSITIVE_INFINITY:spec.number("repeatCount",1);
+        double loops=infinite(repeat)?Double.POSITIVE_INFINITY:spec.number("repeatCount",1);
         if(loops<=0)loops=1;
-        double limit=spec.number("repeatDuration",0);
+        double limit=infinite(spec.attr("repeatDuration"))?Double.POSITIVE_INFINITY:spec.number("repeatDuration",0);
         if(limit<=0)limit=cycle*loops;
         double time=age>=limit?limit:age;
         double phase=time%cycle;
@@ -101,10 +104,11 @@ final class Track {
         boolean discrete="discrete".equals(spec.get("calculationMode"));
         int i=slot(p,n,discrete);
         float a=values.get(i);
-        if(i==n-1||discrete)return a;
+        float offset=spec.flag("additive")?fallback:0;
+        if(i==n-1||discrete)return offset+a;
         float start=times.isEmpty()?(float)i/(n-1):times.get(i);
         float end=times.isEmpty()?(float)(i+1)/(n-1):times.get(i+1);
         float f=end<=start?0:Math.max(0,Math.min(1,(p-start)/(end-start)));
-        return a+(values.get(i+1)-a)*f;
+        return offset+a+(values.get(i+1)-a)*f;
     }
 }

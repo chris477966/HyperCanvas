@@ -33,6 +33,7 @@ public class SystemUiBridge implements IXposedHookLoadPackage {
     }
 
     private static boolean active(Context context) {
+        if (android.os.Build.VERSION.SDK_INT < 34) return false;
         WallpaperManager wm = context.getSystemService(WallpaperManager.class);
         WallpaperInfo lock = wm.getWallpaperInfo(WallpaperManager.FLAG_LOCK);
         if (lock != null) return matches(lock);

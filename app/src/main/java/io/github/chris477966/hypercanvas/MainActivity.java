@@ -15,8 +15,11 @@ public class MainActivity extends Activity {
     static final ExecutorService IO=Executors.newSingleThreadExecutor();
     final Handler main=new Handler(Looper.getMainLooper());
     SharedPreferences prefs;
-    File current;
+    File current,selected;
+    WallpaperShelf shelf;
+    Gallery gallery;
     boolean loaded,resumed,monet,playing,busy;
+    int ground=0xff93d3f0;
     int hue=222,accent,ink,muted,pane,line,base,card;
     LinearLayout root,header,label,footer;
     FrameLayout safe,stage,phone,nav;
@@ -29,12 +32,13 @@ public class MainActivity extends Activity {
     int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
     void message(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
     LinearLayout box(boolean vertical){
-        LinearLayout v=new LinearLayout(this);v.setOrientation(vertical?1:0);v.setGravity(Gravity.CENTER_VERTICAL);return v;
+        LinearLayout v=new LinearLayout(this);v.setOrientation(vertical?LinearLayout.VERTICAL:LinearLayout.HORIZONTAL);v.setGravity(Gravity.CENTER_VERTICAL);return v;
     }
     TextView text(String s,int sp,boolean bold){
         TextView t=new TextView(this);t.setText(s);t.setTextSize(sp);t.setTextColor(ink);
         t.setGravity(Gravity.CENTER);t.setSingleLine();t.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        t.setTypeface(Typeface.create(bold?"sans-serif-medium":"sans-serif",Typeface.NORMAL));return t;
+        if(bold)t.setTypeface(t.getTypeface(),Typeface.BOLD);
+        return t;
     }
     TextView button(String s,int size,Runnable action){
         TextView v=text(s,size,true);v.setOnClickListener(w->action.run());
@@ -68,7 +72,7 @@ public class MainActivity extends Activity {
         g.setCornerRadius(dp(radius));return g;
     }
     void primary(TextView t){
-        t.setTextColor(Color.WHITE);t.setBackground(monet?shape(accent,22,0):gradient(0xff295cff,0xff1326dc,36));
+        t.setTextColor(Color.WHITE);t.setBackground(monet?shape(accent,22,0):shape(0xff1a1512,36,0));
         t.setElevation(monet?0:dp(4));t.setOutlineSpotShadowColor(accent);
     }
     LinearLayout.LayoutParams lp(int w,int h,float weight){
@@ -84,22 +88,12 @@ public class MainActivity extends Activity {
         ink=monet?tone(.38f,.20f):0xff0c1733;
         muted=monet?tone(.36f,.42f):0xff586682;
         line=monet?0:0xbfffffff;
-        safe.setBackgroundColor(monet?base:0xfff6f8ff);
-        if(monet)root.setBackgroundColor(base);
-        else root.setBackground(new Drawable(){
-            final Paint paint=new Paint();
-            public void draw(Canvas c){
-                Rect b=getBounds();c.drawColor(0xfff6f8ff);
-                glow(c,b,.08f,.22f,0xffd6e6ff);glow(c,b,.97f,.46f,0xffc4d7ff);
-                glow(c,b,.02f,.87f,0xffebedff);glow(c,b,.96f,.95f,0xfff9fbff);
-            }
-            void glow(Canvas c,Rect b,float x,float y,int color){
-                paint.setShader(new RadialGradient(b.width()*x,b.height()*y,b.width()*.94f,color,color&0xffffff,Shader.TileMode.CLAMP));
-                c.drawRect(b,paint);
-            }
-            public void setAlpha(int value){} public void setColorFilter(ColorFilter f){}
-            public int getOpacity(){return PixelFormat.OPAQUE;}
-        });
+        if(!monet){
+            ink=accent=0xff1a1512;muted=0xff514941;
+            pane=0xcaffffff;
+        }
+        safe.setBackgroundColor(monet?base:ground);
+        root.setBackgroundColor(monet?base:ground);
         title.setTextColor(ink);name.setTextColor(ink);info.setTextColor(muted);
         roundIcon(gear,R.drawable.ic_gear,22,48);
         roundIcon(expand,preview.full?R.drawable.ic_close:R.drawable.ic_expand,18,48);
@@ -107,7 +101,11 @@ public class MainActivity extends Activity {
         pill.setBackground(shape(monet?tone(.46f,1):Color.WHITE,monet?18:30,0));
         pill.setElevation(monet?0:dp(2));pill.setOutlineSpotShadowColor(0xff7689b9);
         styleImport();
-        primary(apply);play.setBackground(shape(pane,22,line));playLabel();tabs();
+        if(monet)primary(apply);
+        else{
+            apply.setBackground(shape(Color.WHITE,36,0));apply.setTextColor(ink);apply.setElevation(0);
+        }
+        play.setBackground(shape(pane,22,line));playLabel();tabs();
     }
     void styleImport(){
         if(loaded){
@@ -165,10 +163,11 @@ public class MainActivity extends Activity {
         applyEdges(edges);
         stage.requestLayout();
     }
-    @Override public void onBackPressed(){if(preview.full)immersive();else super.onBackPressed();}
+    @Override public void onBackPressed(){if(preview.full)immersive();else if(root.getVisibility()==View.VISIBLE)browse();else super.onBackPressed();}
     Insets edges=Insets.NONE;
     void applyEdges(Insets in){
         edges=in;
+        if(gallery!=null)gallery.setPadding(in.left,in.top,in.right,in.bottom);
         boolean full=preview.full;
         root.setPadding(full?0:in.left+dp(20),full?0:in.top+dp(8),
                 full?0:in.right+dp(20),full?0:in.bottom+dp(12));
@@ -189,10 +188,9 @@ public class MainActivity extends Activity {
         safe.addView(root,-1,-1);
         int gap=getResources().getConfiguration().screenHeightDp<720?9:16;
         header=box(false);root.addView(header,lp(-1,48,0));
-        ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.hc_paper);
-        logo.setBackground(shape(Color.WHITE,11,0));logo.setClipToOutline(true);
-        header.addView(logo,lp(38,38,0));gap(header,9,0);
-        title=text("HyperCanvas",24,true);title.setLetterSpacing(-.035f);title.setGravity(Gravity.CENTER_VERTICAL);
+        TextView back=button("‹",34,this::browse);back.setTextColor(0xff1a1512);
+        back.setContentDescription("返回墙纸库");header.addView(back,lp(44,48,0));
+        title=text("墙纸预览",22,true);title.setGravity(Gravity.CENTER_VERTICAL);
         header.addView(title,lp(0,-1,1));gear=button("",14,this::settings);gear.setContentDescription("设置");
         header.addView(gear,lp(48,48,0));
         stage=new FrameLayout(this);stage.setClipChildren(false);root.addView(stage,lp(-1,0,1));
@@ -244,13 +242,13 @@ public class MainActivity extends Activity {
         centerGroup(pick);pick.setContentDescription("导入 .tendies");footer.addView(pick,lp(0,-1,1));footer.addView(importGap=new Space(this),lp(12,0,0));
         apply=button("应用壁纸",16,this::applyWallpaper);footer.addView(apply,lp(0,-1,1.6f));
         boot=button("",15,this::bootChoice);
-        theme();setContentView(safe);
+        theme();gallery=new Gallery(this);safe.addView(gallery,-1,-1);setContentView(safe);
     }
     void bootChoice(){
         if(BootScene.copy(this).exists())setBoot(false);
         else new AlertDialog.Builder(this,android.R.style.Theme_Material_Light_Dialog_Alert)
             .setTitle("首次解锁前显示当前壁纸")
-            .setMessage("将当前壁纸包复制到设备加密存储，重启后输入密码前即可显示。导入其他壁纸会移除这份副本。")
+            .setMessage("将当前壁纸包复制到设备加密存储，重启后输入密码前即可显示。应用其他壁纸会移除这份副本。")
             .setPositiveButton("允许",(d,i)->setBoot(true)).setNegativeButton("取消",null).show();
     }
     private static final int CHANGE_WALLPAPER=41;
@@ -272,6 +270,17 @@ public class MainActivity extends Activity {
         moveTaskToBack(true);
     }
     void applyWallpaper(){
+        if(busy||selected==null)return;
+        File pack=selected;
+        busy=true;refresh();
+        IO.execute(()->{
+            try{
+                shelf.apply(this,pack);
+                runOnUiThread(()->{if(!isDestroyed()){busy=false;refresh();launchWallpaper();}});
+            }catch(Exception e){runOnUiThread(()->{busy=false;refresh();message("无法切换墙纸");});}
+        });
+    }
+    void launchWallpaper(){
         if(usingHyperCanvas()){showApplied();return;}
         Intent direct=new Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
                 .putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,new ComponentName(this,Live.class));
@@ -387,13 +396,14 @@ public class MainActivity extends Activity {
         ScreenEdges.setup(getWindow());
         current=new File(getFilesDir(),"current.zip");prefs=getSharedPreferences("ui",0);
         monet=prefs.getBoolean("monet",false);
+        shelf=new WallpaperShelf(this,current,prefs);
         build();
         preview.speed=prefs.getFloat("speed",1);
         preview.brightness=prefs.getFloat("light",.4f);
         preview.controls=prefs.getBoolean("controls",true);
         refresh();
         if(state!=null)select(state.getInt("pose",1),false);
-        if(current.exists())load(null);
+        browse();
     }
     @Override protected void onSaveInstanceState(Bundle state){
         state.putInt("pose",preview.motion.target);
@@ -402,7 +412,7 @@ public class MainActivity extends Activity {
     @Override protected void onResume(){super.onResume();resumed=true;preview.last=0;preview.running=true;preview.invalidate();}
     @Override protected void onPause(){resumed=false;stop();preview.running=false;preview.removeCallbacks(preview.clockTick);super.onPause();}
     @Override protected void onDestroy(){
-        main.removeCallbacksAndMessages(null);
+        main.removeCallbacks(next);
         dispose(preview.renderer);preview.renderer=null;super.onDestroy();
     }
     void dispose(Renderer r){if(r!=null)IO.execute(()->{try{r.close();}catch(IOException ignored){}});}
@@ -413,14 +423,15 @@ public class MainActivity extends Activity {
             else if(result!=RESULT_OK)offerPicker();
             return;
         }
-        if(request==1&&result==RESULT_OK&&data!=null&&data.getData()!=null)load(data.getData());
+        if(request==1&&result==RESULT_OK&&data!=null&&data.getData()!=null)load(data.getData(),null);
     }
     void updateBoot(){
         boolean enabled=BootScene.copy(this).exists();
         boot.setText(enabled?"关闭首次解锁前显示":"首次解锁前显示当前壁纸");
-        boot.setEnabled(!busy&&(enabled||loaded));boot.setAlpha(boot.isEnabled()?1:.45f);
+        boot.setEnabled(!busy&&(enabled||current.exists()));boot.setAlpha(boot.isEnabled()?1:.45f);
     }
     void refresh(){
+        gallery.add.setEnabled(!busy);gallery.add.setText(busy?"正在读取…":"＋  添加新墙纸");
         loaded=preview.renderer!=null;
         if(loaded && (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)
             android.util.Log.d("HCApply","shared or both active="+usingHyperCanvas());
@@ -451,13 +462,27 @@ public class MainActivity extends Activity {
         }catch(Exception ignored){}
         return "我的壁纸";
     }
-    void load(android.net.Uri uri){
+    void browse(){
+        if(busy)return;
+        stop();dispose(preview.renderer);preview.renderer=null;selected=null;
+        root.setVisibility(View.GONE);gallery.setVisibility(View.VISIBLE);
+        gallery.reload();
+    }
+    void detail(){
+        gallery.setVisibility(View.GONE);root.setVisibility(View.VISIBLE);
+        root.setAlpha(0);root.animate().alpha(1).setDuration(180).start();
+    }
+    void openPack(File f){
+        if(f!=null){load(null,f);return;}
+        name.setText("蓝调 · 示例");ground=0xff93d3f0;hue=222;theme();refresh();select(1,false);detail();
+    }
+    void load(android.net.Uri uri,File file){
         stop();busy=true;refresh();info.setText("正在检查资源…");
         IO.execute(()->{
             File tmp=new File(getFilesDir(),"import.tmp");
             Renderer r=null;
             try{
-                String title=displayName(uri);
+                String title=uri==null?shelf.title(file):displayName(uri);
                 if(uri!=null)try(InputStream in=getContentResolver().openInputStream(uri);
                                 OutputStream out=new FileOutputStream(tmp)){
                     byte[] buf=new byte[65536];int n,total=0;
@@ -466,26 +491,24 @@ public class MainActivity extends Activity {
                         out.write(buf,0,n);
                     }
                 }
-                r=new Renderer(uri==null?current:tmp);
+                r=new Renderer(uri==null?file:tmp,shelf.dark);
                 Bitmap first=r.preview(0);
                 float[] hsv=new float[3];
                 Color.colorToHSV(first.getPixel(first.getWidth()/2,first.getHeight()/16),hsv);
-                first.recycle();
-                if(uri!=null){
-                    BootScene.save(this,current,false);
-                    android.system.Os.rename(tmp.getPath(),current.getPath());
-                    prefs.edit().putString("title",title).apply();
-                }
+                File pack;
+                try{pack=uri==null?file:shelf.add(tmp,title,first);}
+                finally{first.recycle();}
                 Renderer ready=r;
-                runOnUiThread(()->{
+                main.post(()->{
                     if(isDestroyed()){dispose(ready);return;}
                     dispose(preview.renderer);preview.renderer=ready;preview.elapsed=preview.last=0;
                     hue=hsv[1]>.12f?Math.round(hsv[0]):215;
+                    ground=hsv[1]>.12f?tone(Math.min(.55f,hsv[1]),1):0xffc9c8ce;
                     String display=title;
                     if("我的壁纸".equals(title) && ready.scene.assets.size()==6
                             && ready.scene.assets.toString().contains("Birthday.png")
                             && ready.scene.assets.toString().contains("Grimicing.png"))display="Emoji 派对";
-                    name.setText(display);theme();busy=false;refresh();select(uri==null?preview.motion.target:1,false);
+                    selected=pack;name.setText(display);theme();busy=false;refresh();select(1,false);detail();
                 });
             }catch(Exception error){
                 dispose(r);

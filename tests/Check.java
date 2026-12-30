@@ -9,9 +9,37 @@ public class Check {
         check(Math.abs(spring.progress(200)-(1-3*Math.exp(-2)+2*Math.exp(-3)))<1e-5);
         check(Math.abs(new Scene.Spring(1,20,100,1).progress(100)-(1-2/Math.E))<1e-5);
         check(new Scene.Spring(1,10,100,1).progress(100)>.3);
+        Scene.Node node=new Scene.Node("CALayer");
+        node.put("transform","rotate(90deg) scale(0.25, 0.5, 1)");
+        Scene.Layer test=new Scene.Layer(node);
+        check(Math.abs(test.at("transform.rotation.z",0,0)-Math.PI/2)<1e-5);
+        check(test.at("transform.scale.x",1,0)==.25f && test.at("transform.scale.y",1,0)==.5f);
+        Scene.Node spec=new Scene.Node("CAKeyframeAnimation");
+        spec.put("duration","1");spec.put("additive","1");
+        Track offset=new Track(spec);offset.values.add(1f);offset.values.add(3f);
+        check(offset.value(500,10)==12);
+        spec.put("repeatDuration","inf");
+        check(offset.value(1500,10)==12 && offset.value(2000,10)==11);
+        spec.put("autoreverses","1");
+        check(offset.value(2750,10)==12.5f && offset.value(3250,10)==12.5f);
+        Scene.Node replicator=new Scene.Node("CAReplicatorLayer");
+        replicator.put("instanceCount","45");replicator.put("instanceDelay","0.25");
+        replicator.put("instanceTransform","translate(0, 50, 0) rotate(45deg) scale(0.5)");
+        Scene.Copies copies=new Scene.Layer(replicator).copies;
+        check(copies.count==45 && copies.delay==.25f && copies.steps.size()==3);
+        check(copies.steps.get(0)[2]==50 && copies.steps.get(1)[1]==45 && copies.steps.get(2)[2]==.5f);
         for(String path:args){
             File file=new File(path);
             try(Scene s=new Scene(file)){
+                if(file.getName().equals("Cipher.tendies")){
+                    check(s.hasSleep&&s.hasUnlock&&s.assets.size()==47);
+                    try(Scene night=new Scene(file,true)){
+                        check(night.hasSleep&&night.hasUnlock);
+                        java.util.Map<String,Scene.Layer> dayIds=new java.util.HashMap<>(),nightIds=new java.util.HashMap<>();
+                        s.roots.get(0).index(dayIds);night.roots.get(0).index(nightIds);
+                        check(dayIds.get("#1").lock.get("opacity")==0 && nightIds.get("#1").lock.get("opacity")==1);
+                    }
+                }
                 if(file.getName().equals("emoji.zip")){
                     check(s.hasSleep && s.hasUnlock);
                     float[] yellow={.9083f,.7409f,.2974f,1},black={0,0,0,1};

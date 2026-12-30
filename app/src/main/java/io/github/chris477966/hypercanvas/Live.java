@@ -167,10 +167,11 @@ public class Live extends WallpaperService {
             }else if(!power.isInteractive()&&!isPreview()){beginSleep();return;}
             long now=SystemClock.uptimeMillis();
             try{
+                if(scene!=null&&scene.scene.dark!=Renderer.night(Live.this))release();
                 if(scene==null){
                     File file=BootScene.active(Live.this);
                     inode=android.system.Os.stat(file.getPath()).st_ino;
-                    scene=new Renderer(file);
+                    scene=new Renderer(file,Renderer.night(Live.this));
                     opened=file;
                     epoch=now;
                 }
