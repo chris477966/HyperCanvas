@@ -4,6 +4,21 @@ import javax.imageio.ImageIO;
 public class Check {
     static void check(boolean ok){if(!ok)throw new AssertionError();}
     public static void main(String[] args)throws Exception{
+        ColorSampling colors = new ColorSampling();
+        check(!colors.start(1,false) && !colors.start(5,true));
+        check(!colors.start(254,true) && colors.start(255,true));
+        check(!colors.start(900,true));
+        colors.finish(901,false);
+        check(!colors.start(1400,true) && colors.start(1401,true));
+        colors.finish(1420,true);
+        check(!colors.start(5000,true));
+        ColorSampling retry = new ColorSampling();
+        check(!retry.start(1,true));
+        for(int i=1;i<=3;i++){
+            check(retry.start(i*1000,true));
+            retry.finish(i*1000,false);
+        }
+        check(!retry.start(5000,true));
         Scene.Spring spring=new Scene.Spring(2,50,300,.8);
         check(spring.progress(0)==0 && spring.progress(800)==1);
         check(Math.abs(spring.progress(200)-(1-3*Math.exp(-2)+2*Math.exp(-3)))<1e-5);

@@ -1,6 +1,8 @@
 package io.github.chris477966.hypercanvas;
 
 import android.graphics.*;
+import android.app.WallpaperColors;
+import android.view.PixelCopy;
 import android.content.*;
 import android.os.*;
 import android.service.wallpaper.WallpaperService;
@@ -16,6 +18,46 @@ public class Live extends WallpaperService {
 
         volatile boolean visible,ready;
         Renderer scene;
+        volatile WallpaperColors colors;
+        ColorSampling sampling = new ColorSampling();
+
+        @Override public WallpaperColors onComputeColors(){return colors;}
+
+        // Copy only our own posted surface, including GPU textures. Never read the desktop.
+        void sampleColors(SurfaceHolder holder, long now){
+            boolean home = visible && ready && !screenOff && !isPreview()
+                && (keyguard == null || !keyguard.isKeyguardLocked())
+                && (!scene.scene.hasUnlock || scene.phase >= .999f);
+            ColorSampling job = sampling;
+            if(!job.start(now,home))return;
+            Rect size = holder.getSurfaceFrame();
+            float scale = 112f / Math.max(1,Math.max(size.width(),size.height()));
+            Bitmap image = Bitmap.createBitmap(Math.max(1,Math.round(size.width()*scale)),
+                Math.max(1,Math.round(size.height()*scale)),Bitmap.Config.ARGB_8888);
+            try{
+                PixelCopy.request(holder.getSurface(),image,result->{
+                    boolean success=false;
+                    try{
+                        if(result!=PixelCopy.SUCCESS || sampling!=job || !ready || screenOff)return;
+                        WallpaperColors next=WallpaperColors.fromBitmap(image);
+                        if(!next.equals(colors)){
+                            colors=next;
+                            notifyColorsChanged();
+                        }
+                        success=true;
+                    }catch(RuntimeException failure){
+                        colors=null;
+                        android.util.Log.w("HyperCanvas","Wallpaper palette unavailable",failure);
+                    }finally{
+                        image.recycle();
+                        job.finish(SystemClock.uptimeMillis(),success);
+                    }
+                },handler);
+            }catch(RuntimeException unavailable){
+                image.recycle();
+                job.finish(now,false);
+            }
+        }
         long epoch;
         long lastPoll,changeAt;
         float from,target,fromSleep;
@@ -151,6 +193,7 @@ public class Live extends WallpaperService {
         public void onSurfaceCreated(SurfaceHolder h){ready=true;schedule();}
         public void onSurfaceDestroyed(SurfaceHolder h){ready=false;schedule();}
         void release(){
+            sampling=new ColorSampling();
             if(scene!=null) try{scene.close();}catch(IOException ignored){}
             scene=null;initialized=false;fromSleep=0;screenOff=false;sleepStart=frozenAt=-1;settled=false;
         }
@@ -198,6 +241,7 @@ public class Live extends WallpaperService {
                         frames=0;reportAt=now;
                     }
                 }finally{h.unlockCanvasAndPost(c);}
+                if(c!=null && !screenOff)sampleColors(h,now);
                 handler.removeCallbacks(this);
                 if(screenOff){
                     if(c!=null&&scene.sleep>=1f){
