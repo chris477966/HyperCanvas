@@ -1,5 +1,5 @@
 {
-  "$schemaVersion": "1.1",
+  "$schemaVersion": "1.2",
   "source": "https://stringers.io/styles/cards/squeegee-onesheet.md",
   "appearance": "squeegee",
   "units": {
@@ -33,7 +33,10 @@
       "fallback": "#E4EBF5"
     },
     "shadowHero": "#16151A42",
-    "shadowSmall": "#16151A1F"
+    "shadowSmall": "#16151A1F",
+    "primaryAction": "#171F2E",
+    "carouselIndicatorInactive": "#31559A59",
+    "carouselIndicatorActive": "#31559A"
   },
   "typography": {
     "latinDisplay": {
@@ -105,16 +108,22 @@
     "optionMinHeight": 58,
     "optionGap": 8,
     "minTouchTarget": 48,
-    "glassMinHeight": 55,
+    "glassMinHeight": 60,
     "systemBarExtraGap": 8,
     "heroWidthFraction": 0.53,
     "carouselNeighborPeek": 44,
     "glassTargetWidth": 180,
-    "glassTabIconSize": 22,
+    "glassTabIconSize": 24,
     "glassAuxLabelSizeSp": 10,
     "ctaToGlassGap": 20,
     "stateControlMinTouchTarget": 48,
-    "posterAspect": "source"
+    "posterAspect": "source",
+    "carouselIndicatorDotDiameter": 6,
+    "carouselIndicatorActiveWidth": 18,
+    "carouselIndicatorGap": 6,
+    "glassVerticalPadding": 7,
+    "glassIconLabelGap": 3,
+    "fullscreenIconCornerRadius": 2
   },
   "motion": {
     "offCenterPosterScale": 0.92,
@@ -134,7 +143,10 @@
     "V3: show original wallpaper aspect ratio; no forced 2:3 poster container, never change actual wallpaper image or renderer.",
     "V3: use a compact centered icon-first glass dock, not full width; labels visually secondary, never remove accessibility labels.",
     "V3: selected accent cold blue is a project override of original rouge. Actual color must meet contrast and skin rules.",
-    "V3: minimum 48dp touch targets; flexible width/height and label wrap for large font/landscape, if required."
+    "V3: minimum 48dp touch targets; flexible width/height and label wrap for large font/landscape, if required.",
+    "V3.1: no extended thin progress rail; show compact dots, active short capsule, real count only; for long collections use a concise index rather than stacking dozens of dots.",
+    "V3.1: keep dock narrow, increase its internal vertical breathing room and icon size modestly; adapt to font scale.",
+    "V3.1: use primaryAction for primary CTA only, preserve ink text and original wallpaper colours; fullscreen line icon corners slightly rounded."
   ],
-  "projectOverride": "V3 confirmed by owner 2027-01-01 20:40 Beijing; DESIGN.md remains original source. Project override wins on spacing, ratio, color and navigation."
+  "projectOverride": "V3.1 approved micro-polish feedback 2027-01-01 20:45 Beijing; original DESIGN.md remains unchanged. Existing V3 concept PNG is baseline; V3.1 specs override the three visual details."
 }
