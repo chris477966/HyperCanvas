@@ -1,5 +1,5 @@
 {
-  "$schemaVersion": "1.0",
+  "$schemaVersion": "1.2",
   "source": "https://stringers.io/styles/cards/squeegee-onesheet.md",
   "appearance": "squeegee",
   "units": {
@@ -13,7 +13,7 @@
     "secondary": "#16151AA8",
     "rule": "#16151A1F",
     "onInk": "#FFFFFF",
-    "accentTab": "#D42F55",
+    "accentTab": "#31559A",
     "option": "#FFFFFF8C",
     "proofDark": "#3A3942",
     "wall": {
@@ -27,13 +27,16 @@
       "peach": "#FFD9AE"
     },
     "glass": {
-      "surface": "#E7F0F4CC",
-      "stroke": "#FFFFFF99",
-      "selected": "#FFFFFFA6",
-      "fallback": "#EAF0F3"
+      "surface": "#E8F1FF9C",
+      "stroke": "#FFFFFFB3",
+      "selected": "#F8FBFFB3",
+      "fallback": "#E4EBF5"
     },
     "shadowHero": "#16151A42",
-    "shadowSmall": "#16151A1F"
+    "shadowSmall": "#16151A1F",
+    "primaryAction": "#171F2E",
+    "carouselIndicatorInactive": "#31559A59",
+    "carouselIndicatorActive": "#31559A"
   },
   "typography": {
     "latinDisplay": {
@@ -89,27 +92,38 @@
     }
   },
   "shape": {
-    "posterRadius": 1.5,
+    "posterRadius": 10,
     "optionRadius": 14,
     "capsuleRadius": 999,
     "glassRadius": 999
   },
   "layout": {
     "margin": 20,
-    "posterRatioW": 2,
-    "posterRatioH": 3,
     "posterGap": 14,
     "wallRowGap": 22,
     "captionMinHeight": 42,
-    "heroTargetW": 250,
-    "heroTargetH": 375,
+    "heroTargetW": 210,
     "carouselGap": 24,
-    "primaryMinHeight": 54,
+    "primaryMinHeight": 48,
     "optionMinHeight": 58,
     "optionGap": 8,
     "minTouchTarget": 48,
     "glassMinHeight": 60,
-    "systemBarExtraGap": 8
+    "systemBarExtraGap": 8,
+    "heroWidthFraction": 0.53,
+    "carouselNeighborPeek": 44,
+    "glassTargetWidth": 180,
+    "glassTabIconSize": 24,
+    "glassAuxLabelSizeSp": 10,
+    "ctaToGlassGap": 20,
+    "stateControlMinTouchTarget": 48,
+    "posterAspect": "source",
+    "carouselIndicatorDotDiameter": 6,
+    "carouselIndicatorActiveWidth": 18,
+    "carouselIndicatorGap": 6,
+    "glassVerticalPadding": 7,
+    "glassIconLabelGap": 3,
+    "fullscreenIconCornerRadius": 2
   },
   "motion": {
     "offCenterPosterScale": 0.92,
@@ -125,6 +139,14 @@
     "Values are design starting points, not fixed device measurements.",
     "Alpha hex follows RRGGBBAA; Android Color int uses AARRGGBB, convert explicitly.",
     "Glass tokens are Android adaptation; actual Android background blur if supported and performant; otherwise translucent/opaque tonal fallback with verified contrast.",
-    "No poster filters on actual wallpaper bitmap or renderer. No community in published UI."
-  ]
+    "No poster filters on actual wallpaper bitmap or renderer. No community in published UI.",
+    "V3: show original wallpaper aspect ratio; no forced 2:3 poster container, never change actual wallpaper image or renderer.",
+    "V3: use a compact centered icon-first glass dock, not full width; labels visually secondary, never remove accessibility labels.",
+    "V3: selected accent cold blue is a project override of original rouge. Actual color must meet contrast and skin rules.",
+    "V3: minimum 48dp touch targets; flexible width/height and label wrap for large font/landscape, if required.",
+    "V3.1: no extended thin progress rail; show compact dots, active short capsule, real count only; for long collections use a concise index rather than stacking dozens of dots.",
+    "V3.1: keep dock narrow, increase its internal vertical breathing room and icon size modestly; adapt to font scale.",
+    "V3.1: use primaryAction for primary CTA only, preserve ink text and original wallpaper colours; fullscreen line icon corners slightly rounded."
+  ],
+  "projectOverride": "V3.1 approved micro-polish feedback 2027-01-01 20:45 Beijing; original DESIGN.md remains unchanged. Existing V3 concept PNG is baseline; V3.1 specs override the three visual details."
 }
