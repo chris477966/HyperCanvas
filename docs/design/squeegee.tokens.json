@@ -1,0 +1,130 @@
+{
+  "$schemaVersion": "1.0",
+  "source": "https://stringers.io/styles/cards/squeegee-onesheet.md",
+  "appearance": "squeegee",
+  "units": {
+    "length": "dp",
+    "type": "sp",
+    "color": "sRGB #RRGGBBAA"
+  },
+  "color": {
+    "room": "#F3F4F6",
+    "ink": "#16151A",
+    "secondary": "#16151AA8",
+    "rule": "#16151A1F",
+    "onInk": "#FFFFFF",
+    "accentTab": "#D42F55",
+    "option": "#FFFFFF8C",
+    "proofDark": "#3A3942",
+    "wall": {
+      "periwinkle": "#B4C9F5",
+      "lagoon": "#BDE3E2",
+      "mint": "#CDE6D4",
+      "apricot": "#FFDCAE",
+      "shell": "#F8D5CB",
+      "haze": "#CADDEB",
+      "lilac": "#D3DBFB",
+      "peach": "#FFD9AE"
+    },
+    "glass": {
+      "surface": "#E7F0F4CC",
+      "stroke": "#FFFFFF99",
+      "selected": "#FFFFFFA6",
+      "fallback": "#EAF0F3"
+    },
+    "shadowHero": "#16151A42",
+    "shadowSmall": "#16151A1F"
+  },
+  "typography": {
+    "latinDisplay": {
+      "preferred": "Barlow Condensed Black",
+      "weight": 900,
+      "fallback": "sans-serif-condensed",
+      "license": "OFL-1.1"
+    },
+    "cjkDisplay": {
+      "preferred": "system CJK sans",
+      "weight": 900,
+      "fallbackWeight": 700
+    },
+    "body": {
+      "family": "system sans",
+      "weight": 400
+    },
+    "title": {
+      "size": 36,
+      "weight": 900,
+      "lineHeight": 1.2
+    },
+    "wordmark": {
+      "size": 28,
+      "weight": 900,
+      "lineHeight": 1.2
+    },
+    "itemTitle": {
+      "size": 34,
+      "weight": 900,
+      "lineHeight": 1.2
+    },
+    "section": {
+      "size": 19,
+      "weight": 700
+    },
+    "bodyText": {
+      "size": 17,
+      "weight": 400,
+      "lineHeight": 1.3
+    },
+    "caption": {
+      "size": 14,
+      "weight": 600
+    },
+    "meta": {
+      "size": 13,
+      "weight": 400
+    },
+    "button": {
+      "size": 17,
+      "weight": 600
+    }
+  },
+  "shape": {
+    "posterRadius": 1.5,
+    "optionRadius": 14,
+    "capsuleRadius": 999,
+    "glassRadius": 999
+  },
+  "layout": {
+    "margin": 20,
+    "posterRatioW": 2,
+    "posterRatioH": 3,
+    "posterGap": 14,
+    "wallRowGap": 22,
+    "captionMinHeight": 42,
+    "heroTargetW": 250,
+    "heroTargetH": 375,
+    "carouselGap": 24,
+    "primaryMinHeight": 54,
+    "optionMinHeight": 58,
+    "optionGap": 8,
+    "minTouchTarget": 48,
+    "glassMinHeight": 60,
+    "systemBarExtraGap": 8
+  },
+  "motion": {
+    "offCenterPosterScale": 0.92,
+    "pressScale": 0.97,
+    "wallCrossfadeMs": 450,
+    "navFeedbackMs": 150,
+    "transitionStartMs": 280,
+    "releaseDampingRatioStart": 0.85,
+    "releaseStiffnessStart": 500,
+    "reduceMotion": "instant / reduced local fade, same functionality"
+  },
+  "notes": [
+    "Values are design starting points, not fixed device measurements.",
+    "Alpha hex follows RRGGBBAA; Android Color int uses AARRGGBB, convert explicitly.",
+    "Glass tokens are Android adaptation; actual Android background blur if supported and performant; otherwise translucent/opaque tonal fallback with verified contrast.",
+    "No poster filters on actual wallpaper bitmap or renderer. No community in published UI."
+  ]
+}
