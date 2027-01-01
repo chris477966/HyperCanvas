@@ -1,5 +1,5 @@
 {
-  "$schemaVersion": "1.3",
+  "$schemaVersion": "1.3.1",
   "source": "https://stringers.io/styles/cards/squeegee-onesheet.md",
   "appearance": "squeegee",
   "units": {
@@ -96,7 +96,20 @@
     "posterRadius": 10,
     "optionRadius": 14,
     "capsuleRadius": 999,
-    "glassRadius": 999
+    "glassRadius": 999,
+    "previewPhoneOuterRadiusShortEdgeRatioStart": 0.14,
+    "previewPhoneOuterRadiusShortEdgeRatioRange": [
+      0.14,
+      0.16
+    ],
+    "previewPhoneCornerStyle": "continuous preferred, consistent rounded rectangle fallback",
+    "previewPhoneInnerRadiusRule": "concentric inset; ordinary rounding equivalent max(0, outerRadius - bezelInset)",
+    "previewPhoneBezelShortEdgeRatioRange": [
+      0.01,
+      0.015
+    ],
+    "previewPhoneBezelShortEdgeRatioStart": 0.012,
+    "previewPhoneLightShadow": true
   },
   "layout": {
     "margin": 20,
@@ -162,7 +175,8 @@
     "V3.2: candidate cold blue-gray wallpaper-adjacent surface is UI-only; preserve source art/color sampling and actual dark theme roles. Verify readable contrast; no format/renderer changes.",
     "V3.2: real numerical index replaces dots; single item no pagination. Prior v1.2 token and V3/V3.1 policies preserved at #2 head a3dea7b4.",
     "V3.2: shared single selection layer across three slots, optical adjustment only after device evidence. Measured icons are geometrically level; +1dp for play is an initial candidate, not a verified mandatory displacement.",
-    "V3.2: state/tools sit outside preview; 48dp hit targets, wrap at narrow or large font. Retain platform safe areas and all original functions."
+    "V3.2: state/tools sit outside preview; 48dp hit targets, wrap at narrow or large font. Retain platform safe areas and all original functions.",
+    "V3.2 additional user requirement: visibly larger modern mock-phone corners than V3.1, relative radius 14–16% of outer short edge, same shape in all three states; clip app mock display only, no source wallpaper/export/renderer changes. Real fullscreen has no mock shell."
   ],
-  "projectOverride": "V3.2 user requested three top-level tabs following K90-v3.1 real video review; see squeegee-v3.2-three-tabs.md. Original DESIGN.md and prior V3/V3.1 design remain unchanged. Two-tab concept image is historical only."
+  "projectOverride": "V3.2 user requested three top-level tabs following K90-v3.1 real video review, and a modern large-radius preview phone shell; see squeegee-v3.2-three-tabs.md. Original DESIGN.md and prior V3/V3.1 design remain unchanged. Two-tab concept image is historical only."
 }
