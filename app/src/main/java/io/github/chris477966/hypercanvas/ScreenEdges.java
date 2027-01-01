@@ -20,13 +20,14 @@ final class ScreenEdges {
         if(Build.VERSION.SDK_INT>=30)window.setDecorFitsSystemWindows(false);
         bars(window,false);
     }
-    static void bars(Window window,boolean full){
+    static void bars(Window window,boolean full){bars(window,full,false);}
+    static void bars(Window window,boolean full,boolean night){
         if(Build.VERSION.SDK_INT>=30){
             WindowInsetsController c=window.getDecorView().getWindowInsetsController();
             if(c==null)return;
             int light=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
                     |WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-            c.setSystemBarsAppearance(full?0:light,light);
+            c.setSystemBarsAppearance(full||night?0:light,light);
             c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
             if(full)c.hide(WindowInsets.Type.systemBars());
             else c.show(WindowInsets.Type.systemBars());
@@ -41,7 +42,7 @@ final class ScreenEdges {
     static Insets content(WindowInsets in){
         Insets bars,gestures;
         if(Build.VERSION.SDK_INT>=30){
-            bars=in.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
+            bars=in.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());
             gestures=in.getInsets(WindowInsets.Type.mandatorySystemGestures());
         }else{
             bars=in.getSystemWindowInsets();
