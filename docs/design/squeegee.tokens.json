@@ -1,5 +1,5 @@
 {
-  "$schemaVersion": "1.2",
+  "$schemaVersion": "1.3.1",
   "source": "https://stringers.io/styles/cards/squeegee-onesheet.md",
   "appearance": "squeegee",
   "units": {
@@ -24,7 +24,8 @@
       "shell": "#F8D5CB",
       "haze": "#CADDEB",
       "lilac": "#D3DBFB",
-      "peach": "#FFD9AE"
+      "peach": "#FFD9AE",
+      "v32LowSaturationCandidate": "#D7E1ED"
     },
     "glass": {
       "surface": "#E8F1FF9C",
@@ -83,7 +84,7 @@
       "weight": 600
     },
     "meta": {
-      "size": 13,
+      "size": 14,
       "weight": 400
     },
     "button": {
@@ -95,7 +96,20 @@
     "posterRadius": 10,
     "optionRadius": 14,
     "capsuleRadius": 999,
-    "glassRadius": 999
+    "glassRadius": 999,
+    "previewPhoneOuterRadiusShortEdgeRatioStart": 0.14,
+    "previewPhoneOuterRadiusShortEdgeRatioRange": [
+      0.14,
+      0.16
+    ],
+    "previewPhoneCornerStyle": "continuous preferred, consistent rounded rectangle fallback",
+    "previewPhoneInnerRadiusRule": "concentric inset; ordinary rounding equivalent max(0, outerRadius - bezelInset)",
+    "previewPhoneBezelShortEdgeRatioRange": [
+      0.01,
+      0.015
+    ],
+    "previewPhoneBezelShortEdgeRatioStart": 0.012,
+    "previewPhoneLightShadow": true
   },
   "layout": {
     "margin": 20,
@@ -105,25 +119,32 @@
     "heroTargetW": 210,
     "carouselGap": 24,
     "primaryMinHeight": 48,
-    "optionMinHeight": 58,
+    "optionMinHeight": 48,
     "optionGap": 8,
     "minTouchTarget": 48,
     "glassMinHeight": 60,
     "systemBarExtraGap": 8,
     "heroWidthFraction": 0.53,
     "carouselNeighborPeek": 44,
-    "glassTargetWidth": 180,
+    "glassTargetWidth": 240,
     "glassTabIconSize": 24,
-    "glassAuxLabelSizeSp": 10,
+    "glassAuxLabelSizeSp": 11,
     "ctaToGlassGap": 20,
     "stateControlMinTouchTarget": 48,
     "posterAspect": "source",
-    "carouselIndicatorDotDiameter": 6,
-    "carouselIndicatorActiveWidth": 18,
-    "carouselIndicatorGap": 6,
+    "carouselIndicatorDotDiameter": 0,
+    "carouselIndicatorActiveWidth": 0,
+    "carouselIndicatorGap": 0,
     "glassVerticalPadding": 7,
-    "glassIconLabelGap": 3,
-    "fullscreenIconCornerRadius": 2
+    "glassIconLabelGap": 4,
+    "fullscreenIconCornerRadius": 2,
+    "primaryTargetHeight": 50,
+    "glassTabCount": 3,
+    "glassTabMinWidth": 48,
+    "previewToolbarMinHeight": 48,
+    "previewToolbarLayout": "one row (3 state controls + 2 tools); wrap at narrow/large font",
+    "carouselIndicatorMode": "realIndexOnly",
+    "playOpticalYOffsetCandidate": 1
   },
   "motion": {
     "offCenterPosterScale": 0.92,
@@ -133,7 +154,11 @@
     "transitionStartMs": 280,
     "releaseDampingRatioStart": 0.85,
     "releaseStiffnessStart": 500,
-    "reduceMotion": "instant / reduced local fade, same functionality"
+    "reduceMotion": "instant / reduced local fade, same functionality",
+    "navSelectedLayerCount": 1,
+    "navSelectionAnimation": "interruptible spring from current position and velocity; no separate mounted selected backgrounds",
+    "navSelectionDampingRatioStart": 0.85,
+    "navSelectionStiffnessStart": 500
   },
   "notes": [
     "Values are design starting points, not fixed device measurements.",
@@ -144,9 +169,14 @@
     "V3: use a compact centered icon-first glass dock, not full width; labels visually secondary, never remove accessibility labels.",
     "V3: selected accent cold blue is a project override of original rouge. Actual color must meet contrast and skin rules.",
     "V3: minimum 48dp touch targets; flexible width/height and label wrap for large font/landscape, if required.",
-    "V3.1: no extended thin progress rail; show compact dots, active short capsule, real count only; for long collections use a concise index rather than stacking dozens of dots.",
     "V3.1: keep dock narrow, increase its internal vertical breathing room and icon size modestly; adapt to font scale.",
-    "V3.1: use primaryAction for primary CTA only, preserve ink text and original wallpaper colours; fullscreen line icon corners slightly rounded."
+    "V3.1: use primaryAction for primary CTA only, preserve ink text and original wallpaper colours; fullscreen line icon corners slightly rounded.",
+    "V3.2: three top-level destinations: 我的壁纸 / 三态预览 / 设置. Remove duplicate header gear and peer-page back; keep fullscreen/actual subpage Back/Close. No community.",
+    "V3.2: candidate cold blue-gray wallpaper-adjacent surface is UI-only; preserve source art/color sampling and actual dark theme roles. Verify readable contrast; no format/renderer changes.",
+    "V3.2: real numerical index replaces dots; single item no pagination. Prior v1.2 token and V3/V3.1 policies preserved at #2 head a3dea7b4.",
+    "V3.2: shared single selection layer across three slots, optical adjustment only after device evidence. Measured icons are geometrically level; +1dp for play is an initial candidate, not a verified mandatory displacement.",
+    "V3.2: state/tools sit outside preview; 48dp hit targets, wrap at narrow or large font. Retain platform safe areas and all original functions.",
+    "V3.2 additional user requirement: visibly larger modern mock-phone corners than V3.1, relative radius 14–16% of outer short edge, same shape in all three states; clip app mock display only, no source wallpaper/export/renderer changes. Real fullscreen has no mock shell."
   ],
-  "projectOverride": "V3.1 approved micro-polish feedback 2027-01-01 20:45 Beijing; original DESIGN.md remains unchanged. Existing V3 concept PNG is baseline; V3.1 specs override the three visual details."
+  "projectOverride": "V3.2 user requested three top-level tabs following K90-v3.1 real video review, and a modern large-radius preview phone shell; see squeegee-v3.2-three-tabs.md. Original DESIGN.md and prior V3/V3.1 design remain unchanged. Two-tab concept image is historical only."
 }
